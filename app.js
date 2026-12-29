@@ -1,13 +1,47 @@
 /* Prompt Coach — Clean, bug-free ChatGPT/Claude-style optimizer */
 
 const PLATFORMS = {
-  claude_code: { label: "Claude Code", models: { simple: "Claude Haiku 4.5 (fast & lowest cost)", medium: "Claude Sonnet 4.5 (best coding balance)", complex: "Claude Opus 4.5 (deep architecture)" } },
-  antigravity: { label: "Google Antigravity", models: { simple: "Gemini Flash (fast & cheapest)", medium: "Gemini Pro / Sonnet (balanced)", complex: "Gemini Pro High / Opus (hard problems)" } },
-  codex:       { label: "OpenAI Codex", models: { simple: "Codex Mini / o4-mini (low cost)", medium: "Codex / GPT-4.1 (balanced)", complex: "o3 / Codex High (complex refactors)" } },
-  claude:      { label: "Claude", models: { simple: "Claude Haiku 4.5 (quick & cheap)", medium: "Claude Sonnet 4.5 (best default)", complex: "Claude Opus 4.5 (deep reasoning)" } },
-  gemini:      { label: "Gemini", models: { simple: "Gemini 2.5 Flash (fast & cheap)", medium: "Gemini 2.5 Pro (balanced)", complex: "Gemini 2.5 Pro Thinking (deep tasks)" } },
-  chatgpt:     { label: "ChatGPT", models: { simple: "GPT-4o-mini (fast & cheap)", medium: "GPT-4.1 / GPT-4o (best default)", complex: "o3 (complex reasoning)" } }
+  claude_code: { label: "Claude Code", models: { simple: "Claude Haiku 5.5 (fast & lowest cost)", medium: "Claude Sonnet 5.6 (best coding balance)", complex: "Claude Opus 5.6 (deep agentic coding)" } },
+  antigravity: { label: "Google Antigravity", models: { simple: "Gemini 3.5 Flash-Lite (fast & cheapest)", medium: "Gemini 4 Hydrogen / 3.8 Flash (balanced)", complex: "Gemini 4 Carbon / Neon (frontier coding)" } },
+  codex:       { label: "OpenAI Codex", models: { simple: "GPT-6 Luna (fast & low cost)", medium: "GPT-6.2 Sol (best coding balance)", complex: "GPT-6.3 Astra (frontier agentic coding)" } },
+  claude:      { label: "Claude", models: { simple: "Claude Haiku 5.5 (quick & cheap)", medium: "Claude Sonnet 5.6 (best default)", complex: "Claude Opus 5.6 (deep reasoning)" } },
+  gemini:      { label: "Gemini", models: { simple: "Gemini 3.5 Flash-Lite (ultra-fast)", medium: "Gemini 4 Hydrogen (balanced default)", complex: "Gemini 4 Carbon (deep reasoning)" } },
+  chatgpt:     { label: "ChatGPT", models: { simple: "GPT-6 Luna (fast & low cost)", medium: "GPT-6.2 Sol (best everyday model)", complex: "GPT-6.3 Astra (complex reasoning)" } }
 };
+
+let selectedPlatform = "claude_code";
+let isThinking = false;
+
+function toggleDropdown(e) {
+  e.stopPropagation();
+  const dd = document.getElementById("platformDropdown");
+  const open = dd.classList.toggle("open");
+  document.getElementById("dropdownTrigger").setAttribute("aria-expanded", String(open));
+}
+
+function choosePlatform(key) {
+  selectedPlatform = key;
+  document.getElementById("dropdownLabel").textContent = PLATFORMS[key].label;
+  document.querySelectorAll(".dropdown-option").forEach(btn => {
+    btn.classList.toggle("active", btn.dataset.value === key);
+  });
+  document.getElementById("platformDropdown").classList.remove("open");
+  document.getElementById("dropdownTrigger").setAttribute("aria-expanded", "false");
+}
+
+document.addEventListener("click", e => {
+  const dd = document.getElementById("platformDropdown");
+  if (dd && !dd.contains(e.target)) {
+    dd.classList.remove("open");
+    document.getElementById("dropdownTrigger").setAttribute("aria-expanded", "false");
+  }
+});
+document.addEventListener("keydown", e => {
+  if (e.key === "Escape") {
+    const dd = document.getElementById("platformDropdown");
+    if (dd) dd.classList.remove("open");
+  }
+});
 
 const DOMAINS = [
   { name: "database", kws: ["sql","postgres","supabase","mysql","sqlite","database","db","schema","migration"], skills: ["Postgres / Supabase best practices"], conn: { claude_code: "Supabase MCP", antigravity: "Supabase Plugin", codex: "Local SQL CLI", claude: "Supabase connector", gemini: "Attach schema.sql", chatgpt: "Upload schema.sql" } },
@@ -144,11 +178,12 @@ function rerunRecent(idx) {
 }
 
 function handleSend() {
+  if (isThinking) return;
   const input = document.getElementById("promptInput");
   const raw = input.value.trim();
   if (!raw) return;
 
-  const platformKey = document.getElementById("platformSelect").value;
+  const platformKey = selectedPlatform;
   const platform = PLATFORMS[platformKey];
   const low = raw.toLowerCase();
 
@@ -165,45 +200,69 @@ function handleSend() {
   userEl.innerHTML = `<div class="msg-user-meta">${esc(platform.label)}</div>${esc(raw)}`;
   inner.appendChild(userEl);
 
-  // Detect domain, complexity, best model, skills & connector
-  const matched = DOMAINS.filter(d => d.kws.some(kw => new RegExp(`\\b${kw.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\b`).test(low)));
-  const active = matched.length ? matched : [DOMAINS[5]];
-  const domainNames = active.map(d => d.name);
-  const complexity = detectComplexity(raw);
-  const bestModel = platform.models[complexity];
-  const savings = estimateSavings(raw);
-  const optimized = buildOptimized(raw, platformKey, domainNames);
-  const skills = [...new Set(active.flatMap(d => d.skills))].slice(0, 3);
-  const conns = [...new Set(active.map(d => d.conn[platformKey]))].slice(0, 3);
+  // Thinking indicator
+  isThinking = true;
+  const sendBtn = document.getElementById("sendBtn");
+  sendBtn.disabled = true;
+  sendBtn.style.opacity = "0.45";
 
-  const idx = copiedPrompts.push(optimized) - 1;
-
-  // Assistant reply (clean & minimal)
-  const botEl = document.createElement("div");
-  botEl.className = "msg-bot";
-  botEl.innerHTML = `
-    <div class="bot-pills">
-      <span class="pill accent">Best model: ${esc(bestModel)}</span>
-      <span class="pill">~${savings}% credits saved</span>
-      <span class="pill muted">${esc(complexity)} task</span>
-    </div>
-    <div class="prompt-card">
-      <div class="prompt-card-head">
-        <span>Optimized for ${esc(platform.label)}</span>
-        <button class="copy-btn" onclick="copyPrompt(${idx})">Copy</button>
-      </div>
-      <pre>${esc(optimized)}</pre>
-    </div>
-    <div class="bot-meta-line">
-      <strong>Skills:</strong> ${esc(skills.join(", "))} &nbsp;·&nbsp;
-      <strong>Connectors:</strong> ${esc(conns.join(", "))}
-    </div>
-  `;
-  inner.appendChild(botEl);
-  addRecent(raw);
+  const thinkingEl = document.createElement("div");
+  thinkingEl.className = "thinking-row";
+  thinkingEl.innerHTML = `<div class="thinking-dots"><span></span><span></span><span></span></div><span class="thinking-label">Analyzing task &amp; picking best model…</span>`;
+  inner.appendChild(thinkingEl);
 
   const thread = document.getElementById("thread");
   thread.scrollTop = thread.scrollHeight;
+
+  const stepTimer = setTimeout(() => {
+    const lbl = thinkingEl.querySelector(".thinking-label");
+    if (lbl) lbl.textContent = `Optimizing prompt for ${platform.label}…`;
+  }, 360);
+
+  setTimeout(() => {
+    clearTimeout(stepTimer);
+    thinkingEl.remove();
+
+    const matched = DOMAINS.filter(d => d.kws.some(kw => new RegExp(`\\b${kw.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\b`).test(low)));
+    const active = matched.length ? matched : [DOMAINS[5]];
+    const domainNames = active.map(d => d.name);
+    const complexity = detectComplexity(raw);
+    const bestModel = platform.models[complexity];
+    const savings = estimateSavings(raw);
+    const optimized = buildOptimized(raw, platformKey, domainNames);
+    const skills = [...new Set(active.flatMap(d => d.skills))].slice(0, 3);
+    const conns = [...new Set(active.map(d => d.conn[platformKey]))].slice(0, 3);
+
+    const idx = copiedPrompts.push(optimized) - 1;
+
+    const botEl = document.createElement("div");
+    botEl.className = "msg-bot msg-reveal";
+    botEl.innerHTML = `
+      <div class="bot-pills">
+        <span class="pill accent">Best model: ${esc(bestModel)}</span>
+        <span class="pill">~${savings}% credits saved</span>
+        <span class="pill muted">${esc(complexity)} task</span>
+      </div>
+      <div class="prompt-card">
+        <div class="prompt-card-head">
+          <span>Optimized for ${esc(platform.label)}</span>
+          <button class="copy-btn" onclick="copyPrompt(${idx})">Copy</button>
+        </div>
+        <pre>${esc(optimized)}</pre>
+      </div>
+      <div class="bot-meta-line">
+        <strong>Skills:</strong> ${esc(skills.join(", "))} &nbsp;·&nbsp;
+        <strong>Connectors:</strong> ${esc(conns.join(", "))}
+      </div>
+    `;
+    inner.appendChild(botEl);
+    addRecent(raw);
+    thread.scrollTop = thread.scrollHeight;
+
+    isThinking = false;
+    sendBtn.disabled = false;
+    sendBtn.style.opacity = "1";
+  }, 780);
 }
 
 const promptInput = document.getElementById("promptInput");

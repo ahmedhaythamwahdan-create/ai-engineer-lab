@@ -7,7 +7,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="styles.css?v=9" />
+  <link rel="stylesheet" href="styles.css?v=10" />
 </head>
 <body>
   <div class="app-shell">
@@ -46,19 +46,43 @@
         <div class="composer">
           <textarea id="promptInput" rows="1" placeholder="Type your prompt… e.g. build a SaaS dashboard with Supabase auth"></textarea>
           <div class="composer-footer">
-            <select id="platformSelect" class="platform-select" aria-label="Target AI platform">
-              <optgroup label="Coding Agents">
-                <option value="claude_code" selected>Claude Code</option>
-                <option value="antigravity">Google Antigravity</option>
-                <option value="codex">OpenAI Codex</option>
-              </optgroup>
-              <optgroup label="Chat Platforms">
-                <option value="claude">Claude</option>
-                <option value="gemini">Gemini</option>
-                <option value="chatgpt">ChatGPT</option>
-              </optgroup>
-            </select>
-            <button class="send-btn" onclick="handleSend()" title="Optimize prompt" aria-label="Optimize prompt">↑</button>
+            <div class="dropdown" id="platformDropdown">
+              <button type="button" class="dropdown-trigger" id="dropdownTrigger" onclick="toggleDropdown(event)" aria-haspopup="listbox" aria-expanded="false">
+                <span class="dropdown-dot"></span>
+                <span id="dropdownLabel">Claude Code</span>
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg>
+              </button>
+              <div class="dropdown-menu" role="listbox" aria-label="Target AI platform">
+                <div class="dropdown-group">Coding Agents</div>
+                <button type="button" class="dropdown-option active" data-value="claude_code" onclick="choosePlatform('claude_code')">
+                  <div>Claude Code<small>Haiku 5.5 · Sonnet 5.6 · Opus 5.6</small></div>
+                  <span class="dropdown-check">✓</span>
+                </button>
+                <button type="button" class="dropdown-option" data-value="antigravity" onclick="choosePlatform('antigravity')">
+                  <div>Google Antigravity<small>3.5 Flash-Lite · 4 Hydrogen · 4 Carbon</small></div>
+                  <span class="dropdown-check">✓</span>
+                </button>
+                <button type="button" class="dropdown-option" data-value="codex" onclick="choosePlatform('codex')">
+                  <div>OpenAI Codex<small>GPT-6 Luna · 6.2 Sol · 6.3 Astra</small></div>
+                  <span class="dropdown-check">✓</span>
+                </button>
+                <div class="dropdown-sep"></div>
+                <div class="dropdown-group">Chat Platforms</div>
+                <button type="button" class="dropdown-option" data-value="claude" onclick="choosePlatform('claude')">
+                  <div>Claude<small>Haiku 5.5 · Sonnet 5.6 · Opus 5.6</small></div>
+                  <span class="dropdown-check">✓</span>
+                </button>
+                <button type="button" class="dropdown-option" data-value="gemini" onclick="choosePlatform('gemini')">
+                  <div>Gemini<small>3.5 Flash-Lite · 4 Hydrogen · 4 Carbon</small></div>
+                  <span class="dropdown-check">✓</span>
+                </button>
+                <button type="button" class="dropdown-option" data-value="chatgpt" onclick="choosePlatform('chatgpt')">
+                  <div>ChatGPT<small>GPT-6 Luna · 6.2 Sol · 6.3 Astra</small></div>
+                  <span class="dropdown-check">✓</span>
+                </button>
+              </div>
+            </div>
+            <button class="send-btn" id="sendBtn" onclick="handleSend()" title="Optimize prompt" aria-label="Optimize prompt">↑</button>
           </div>
         </div>
         <div class="composer-hint">Press Enter to optimize · Shift+Enter for a new line · Recommends best model, skills &amp; connectors</div>
@@ -67,6 +91,6 @@
   </div>
 
   <div id="toast" class="toast"></div>
-  <script src="app.js?v=9"></script>
+  <script src="app.js?v=10"></script>
 </body>
 </html>
