@@ -861,6 +861,35 @@ const OPT_DOMAINS = {
 
 let selectedOptPlatform = "claude_code";
 let optHistory = [];
+let optStarterHistory = [];
+
+function buildStarterConfig(platform, domains, skills, conns) {
+  const filename = platform === "claude_code" ? "CLAUDE.md" : platform === "codex" ? "AGENTS.md" : "HANDOFF.md";
+  const body = [
+    `# Project Guidelines (${OPT_PLATFORMS[platform].label})`,
+    "",
+    `## Focus Domains`,
+    `- ${domains.map(d => d.replace("_", " ")).join(", ")}`,
+    "",
+    `## Credit-Saving Rules`,
+    `- Read only files directly relevant to the task.`,
+    `- Make minimal diffs; reuse existing dependencies and patterns.`,
+    `- Run the narrowest targeted test command once after edits.`,
+    `- Return concise bullets: files changed, test result, next step.`,
+    "",
+    `## Recommended Skills`,
+    ...skills.map(s => `- ${s}`),
+    "",
+    `## Recommended Connectors / MCPs`,
+    ...conns.map(c => `- ${c}`)
+  ].join("\n");
+  return { filename, body };
+}
+
+function copyOptStarterById(idx) {
+  const item = optStarterHistory[idx];
+  if (item) copyText(item.body, `Copied ${item.filename} starter!`);
+}
 
 function appendOptWelcome() {
   const thread = document.getElementById("optChatThread");
@@ -875,6 +904,7 @@ function appendOptWelcome() {
 
 function clearOptChat() {
   optHistory = [];
+  optStarterHistory = [];
   appendOptWelcome();
   showToast("Optimizer chat cleared");
 }
@@ -977,6 +1007,8 @@ function runPromptOptimizer() {
   }
 
   const idx = optHistory.push(optimized) - 1;
+  const starter = buildStarterConfig(selectedOptPlatform, activeDomains, skills.slice(0, 5), conns.slice(0, 5));
+  optStarterHistory[idx] = starter;
   const gCls = grade === "A" ? "ok" : grade === "B" ? "warn" : "danger";
 
   const botMsg = document.createElement("div");
@@ -989,7 +1021,10 @@ function runPromptOptimizer() {
         <span class="badge ok">~${savings}% est. credits saved</span>
         <span class="badge">${esc(pInfo.label)}</span>
       </div>
-      <button class="btn btn-xs" onclick="copyOptById(${idx})">Copy Prompt</button>
+      <div class="row" style="gap:6px;">
+        <button class="btn-ghost btn-xs" onclick="copyOptStarterById(${idx})">Copy ${esc(starter.filename)}</button>
+        <button class="btn btn-xs" onclick="copyOptById(${idx})">Copy Prompt</button>
+      </div>
     </div>
     <div class="param-grid">
       ${breakdown.map(p => {
