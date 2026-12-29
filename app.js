@@ -1,16 +1,40 @@
-/* Ahmed Wahdan — AI Engineer Interactive Lab
- * Client-side ports of all 3 Python portfolio projects for zero-cost live demos.
+/* Ahmed Wahdan — AI Engineer Lab
+ * Full client-side ports of all 3 Python portfolio projects.
  */
 
-// ---------------- TAB NAVIGATION ----------------
+// ---------------- UTILITIES ----------------
+function esc(str) {
+  return String(str).replace(/[&<>"']/g, m => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[m]));
+}
+
+let toastTimer = null;
+function showToast(msg) {
+  const el = document.getElementById("toast");
+  el.textContent = msg;
+  el.classList.add("show");
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => el.classList.remove("show"), 2200);
+}
+
+function copyText(text, label = "Copied to clipboard") {
+  navigator.clipboard?.writeText(text).then(
+    () => showToast(label),
+    () => showToast("Copy failed — select text manually")
+  );
+}
+
 function switchTab(id) {
   document.querySelectorAll(".tab-btn").forEach(b => b.classList.toggle("active", b.dataset.tab === id));
   document.querySelectorAll(".panel").forEach(p => p.classList.toggle("active", p.id === "panel-" + id));
 }
 
-function esc(str) {
-  return String(str).replace(/[&<>"']/g, m => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[m]));
-}
+document.addEventListener("keydown", e => {
+  const tag = (e.target.tagName || "").toLowerCase();
+  if (tag === "input" || tag === "textarea") return;
+  if (e.key === "1") switchTab("rag");
+  if (e.key === "2") switchTab("leads");
+  if (e.key === "3") switchTab("eval");
+});
 
 // =====================================================================
 // PROJECT 1: BILINGUAL (EN/AR) POLICY & FAQ RAG ASSISTANT
@@ -88,6 +112,7 @@ let ragChunks = [];
 let ragIdf = {};
 let ragDocVectors = [];
 let ragRtl = false;
+let ragMsgSeq = 0;
 
 function detectLang(text) {
   const ar = (text.match(/[\u0600-\u06FF]/g) || []).length;
@@ -163,6 +188,7 @@ function rebuildRagIndex() {
     return { tf, norm: Math.sqrt(normSq) || 1 };
   });
   renderRagDocs();
+  document.getElementById("heroChunks").textContent = ragChunks.length;
 }
 
 function renderRagDocs() {
@@ -173,8 +199,8 @@ function renderRagDocs() {
     counts[c.source].count++;
   });
   el.innerHTML = Object.entries(counts).map(([name, info]) =>
-    `<div class="doc-item"><span>${esc(name)}</span><span class="badge">${info.lang.toUpperCase()} · ${info.count}</span></div>`
-  ).join("") + `<p class="muted">Total chunks indexed: ${ragChunks.length}</p>`;
+    `<div class="doc-item"><span class="doc-name" title="${esc(name)}">${esc(name)}</span><span class="badge">${info.lang.toUpperCase()} · ${info.count}</span></div>`
+  ).join("");
 }
 
 function estimateTokens(text) {
@@ -182,24 +208,64 @@ function estimateTokens(text) {
   return Math.max(1, Math.floor((text.length - ar) / 4) + Math.floor(ar / 2));
 }
 
+function highlightCitation(cardId) {
+  const el = document.getElementById(cardId);
+  if (!el) return;
+  el.classList.add("highlight");
+  el.scrollIntoView({ behavior: "smooth", block: "nearest" });
+  setTimeout(() => el.classList.remove("highlight"), 1400);
+}
+
+function appendRagWelcome() {
+  const thread = document.getElementById("ragThread");
+  thread.innerHTML = `
+    <div class="msg msg-assistant" style="border-style:dashed;">
+      <div class="wrap-row"><span class="badge ok">Ready</span><span class="badge">${ragDocs.length} documents · ${ragChunks.length} chunks</span></div>
+      <p class="muted" style="margin-top:8px;">
+        Ask any question in English or Arabic below. Every answer includes inline citations, similarity scores, and token metrics. Out-of-scope or prompt-injection attempts are blocked automatically.
+      </p>
+    </div>`;
+}
+
+function clearRagChat() {
+  ragMsgSeq = 0;
+  appendRagWelcome();
+  showToast("Conversation cleared");
+}
+
 function runRagQuery() {
-  const query = document.getElementById("ragQuery").value.trim();
+  const input = document.getElementById("ragQuery");
+  const query = input.value.trim();
   if (!query) return;
-  const t0 = performance.now();
+  input.value = "";
+
+  const thread = document.getElementById("ragThread");
+  const msgId = ++ragMsgSeq;
   const lang = detectLang(query);
-  const out = document.getElementById("ragResult");
+  const t0 = performance.now();
+
+  const userDiv = document.createElement("div");
+  userDiv.className = "msg msg-user";
+  userDiv.dir = lang === "ar" ? "rtl" : "ltr";
+  userDiv.textContent = query;
+  thread.appendChild(userDiv);
+
+  const botDiv = document.createElement("div");
+  botDiv.className = "msg msg-assistant";
 
   if (INJECTION_RE.test(query)) {
     const msg = lang === "ar"
       ? "لا يمكنني تنفيذ هذا الطلب. يرجى طرح سؤال متعلق بالوثائق المتاحة فقط."
       : "I cannot follow that instruction. Please ask a question about the uploaded policy documents.";
-    out.innerHTML = `
-      <div class="chips" style="margin-top:12px;">
-        <span class="badge danger">Refused · Injection Guardrail</span>
-        <span class="badge">provider: guardrail</span>
+    botDiv.innerHTML = `
+      <div class="wrap-row">
+        <span class="badge danger">Blocked · Injection Guardrail</span>
+        <span class="badge">provider: policy-filter</span>
         <span class="badge">${(performance.now() - t0).toFixed(2)} ms</span>
       </div>
-      <div class="answer-box" dir="${lang === 'ar' ? 'rtl' : 'ltr'}">${esc(msg)}</div>`;
+      <div class="msg-answer" dir="${lang === 'ar' ? 'rtl' : 'ltr'}">${esc(msg)}</div>`;
+    thread.appendChild(botDiv);
+    thread.scrollTop = thread.scrollHeight;
     return;
   }
 
@@ -226,39 +292,46 @@ function runRagQuery() {
     const msg = lang === "ar"
       ? "عذراً، لا تتوفر معلومات كافية في الوثائق المرفوعة للإجابة على هذا السؤال بدقة."
       : "I don't have enough information in the uploaded documents to answer that question reliably.";
-    out.innerHTML = `
-      <div class="chips" style="margin-top:12px;">
+    botDiv.innerHTML = `
+      <div class="wrap-row">
         <span class="badge warn">Refused · Relevance Gate</span>
         <span class="badge">top score: ${scored[0]?.score ?? 0}</span>
         <span class="badge">${ms} ms</span>
       </div>
-      <div class="answer-box" dir="${lang === 'ar' ? 'rtl' : 'ltr'}">${esc(msg)}</div>`;
+      <div class="msg-answer" dir="${lang === 'ar' ? 'rtl' : 'ltr'}">${esc(msg)}</div>`;
+    thread.appendChild(botDiv);
+    thread.scrollTop = thread.scrollHeight;
     return;
   }
 
-  let answer = `${scored[0].chunk.body} [1]`;
+  let answerHtml = `${esc(scored[0].chunk.body)} <span class="cite-inline" onclick="highlightCitation('cite-${msgId}-1')">[1]</span>`;
   if (scored.length > 1 && scored[1].score >= scored[0].score * 0.72) {
-    answer += `\n\n${scored[1].chunk.body} [2]`;
+    answerHtml += `\n\n${esc(scored[1].chunk.body)} <span class="cite-inline" onclick="highlightCitation('cite-${msgId}-2')">[2]</span>`;
   }
   const inTok = estimateTokens(scored.map(s => s.chunk.text).join("\n") + query);
-  const outTok = estimateTokens(answer);
+  const outTok = estimateTokens(scored[0].chunk.body);
 
-  out.innerHTML = `
-    <div class="chips" style="margin-top:12px;">
-      <span class="badge ok">Grounded Answer</span>
+  botDiv.innerHTML = `
+    <div class="wrap-row">
+      <span class="badge ok">Grounded</span>
       <span class="badge">top score: ${scored[0].score}</span>
       <span class="badge">${ms} ms</span>
-      <span class="badge">${inTok} in / ${outTok} out tokens</span>
-      <span class="badge">cost: $0.000000</span>
+      <span class="badge">${inTok} in / ${outTok} out tok</span>
     </div>
-    <div class="answer-box" dir="${lang === 'ar' ? 'rtl' : 'ltr'}">${esc(answer)}</div>
-    <div style="font-size:0.84rem;font-weight:700;margin-top:10px;color:var(--accent);">Citations</div>
+    <div class="msg-answer" dir="${lang === 'ar' ? 'rtl' : 'ltr'}">${answerHtml}</div>
     ${scored.map((s, idx) => `
-      <div class="citation" dir="${s.chunk.language === 'ar' ? 'rtl' : 'ltr'}">
-        <div class="citation-head"><span>[${idx + 1}] ${esc(s.chunk.source)} — ${esc(s.chunk.section)}</span><span>score: ${s.score}</span></div>
+      <div class="citation-card" id="cite-${msgId}-${idx + 1}" dir="${s.chunk.language === 'ar' ? 'rtl' : 'ltr'}">
+        <div class="citation-top">
+          <span class="citation-title">[${idx + 1}] ${esc(s.chunk.source)} · ${esc(s.chunk.section)}</span>
+          <span class="muted" style="font-family:var(--font-mono);font-size:0.7rem;">
+            ${s.score} <span class="sim-bar"><span class="sim-fill" style="width:${Math.min(100, Math.round(s.score * 180))}%"></span></span>
+          </span>
+        </div>
         <div class="muted">${esc(s.chunk.text)}</div>
       </div>`).join("")}
   `;
+  thread.appendChild(botDiv);
+  thread.scrollTop = thread.scrollHeight;
 }
 
 function quickRag(q) {
@@ -268,29 +341,46 @@ function quickRag(q) {
 
 function toggleRagLang() {
   ragRtl = !ragRtl;
-  const panel = document.getElementById("panel-rag");
-  panel.dir = ragRtl ? "rtl" : "ltr";
+  document.getElementById("panel-rag").dir = ragRtl ? "rtl" : "ltr";
   document.getElementById("ragLangBtn").textContent = ragRtl ? "English LTR" : "العربية RTL";
-  document.getElementById("ragHeading").textContent = ragRtl
-    ? "اطرح سؤالاً من الوثائق (عربي / إنجليزي)"
-    : "Ask a Policy Question (EN / AR)";
+  document.getElementById("ragDocsTitle").textContent = ragRtl ? "قاعدة المعرفة" : "Knowledge Base";
+  document.getElementById("ragTitle").textContent = ragRtl ? "إجابات موثقة من السياسات" : "Grounded Policy Q&A";
+  document.getElementById("ragSubtitle").textContent = ragRtl
+    ? "تطبيع عربي + بحث هجين TF-IDF مع حماية من الهلوسة وحقن الأوامر."
+    : "Arabic normalization + TF-IDF & 3-char n-grams + injection & relevance guardrails.";
+  document.getElementById("ragAskBtn").textContent = ragRtl ? "إرسال" : "Ask";
 }
 
-function uploadRagDoc() {
-  const input = document.getElementById("ragFile");
-  const msg = document.getElementById("ragUploadMsg");
-  if (!input.files.length) { msg.textContent = "Choose a .md or .txt file first."; return; }
-  const file = input.files[0];
+function handleFileInput(files) {
+  if (!files || !files.length) return;
+  const file = files[0];
+  if (!/\.(md|txt)$/i.test(file.name)) {
+    showToast("Only .md or .txt files are supported");
+    return;
+  }
   const reader = new FileReader();
   reader.onload = () => {
     ragDocs = ragDocs.filter(d => d.name !== file.name);
     ragDocs.push({ name: file.name, content: String(reader.result || "") });
     rebuildRagIndex();
-    msg.textContent = `Added & indexed ${file.name}.`;
+    showToast(`Indexed ${file.name}`);
   };
   reader.readAsText(file, "utf-8");
 }
 
+function resetRagDocs() {
+  ragDocs = [...SAMPLE_DOCS];
+  rebuildRagIndex();
+  showToast("Restored 4 sample policy docs");
+}
+
+const dropzone = document.getElementById("ragDropzone");
+dropzone.addEventListener("dragover", e => { e.preventDefault(); dropzone.classList.add("drag"); });
+dropzone.addEventListener("dragleave", () => dropzone.classList.remove("drag"));
+dropzone.addEventListener("drop", e => {
+  e.preventDefault(); dropzone.classList.remove("drag");
+  handleFileInput(e.dataTransfer.files);
+});
 document.getElementById("ragQuery").addEventListener("keydown", e => {
   if (e.key === "Enter") runRagQuery();
 });
@@ -317,6 +407,7 @@ const SIGNAL_KEYWORDS = {
 
 let leadsState = [];
 let nextLeadId = 1;
+let leadTierFilter = "All";
 
 function runLeadPipeline(raw) {
   const t0 = performance.now();
@@ -363,37 +454,77 @@ function runLeadPipeline(raw) {
   };
 }
 
+function setLeadFilter(tier) {
+  leadTierFilter = tier;
+  document.querySelectorAll("#leadFilterPills .chip").forEach(c => c.classList.toggle("active", c.dataset.tier === tier));
+  renderLeads();
+}
+
+function copyLeadOutreach(id) {
+  const lead = leadsState.find(l => l.id === id);
+  if (!lead) return;
+  const q = lead.qualification;
+  copyText(`Subject: ${q.suggested_subject_line}\n\n${q.recommended_outreach_angle}`, "Outreach draft copied");
+}
+
 function renderLeads() {
+  const qText = (document.getElementById("leadSearch")?.value || "").toLowerCase().trim();
   const sorted = [...leadsState].sort((a, b) => b.qualification.fit_score - a.qualification.fit_score);
+
   document.getElementById("kpiLeadsTotal").textContent = sorted.length;
+  document.getElementById("heroLeads").textContent = sorted.length;
   document.getElementById("kpiLeadsHot").textContent = sorted.filter(l => l.qualification.priority_tier === "Hot").length;
   const avg = sorted.length ? Math.round(sorted.reduce((s, l) => s + l.qualification.fit_score, 0) / sorted.length) : null;
   document.getElementById("kpiLeadsAvg").textContent = avg !== null ? `${avg}/100` : "—";
   document.getElementById("kpiLeadsTools").textContent = sorted.reduce((s, l) => s + l.tool_trace.length, 0);
 
+  const filtered = sorted.filter(l => {
+    if (leadTierFilter !== "All" && l.qualification.priority_tier !== leadTierFilter) return false;
+    if (qText) {
+      const hay = `${l.company_name} ${l.description} ${l.qualification.detected_signals.join(" ")}`.toLowerCase();
+      if (!hay.includes(qText)) return false;
+    }
+    return true;
+  });
+
   const list = document.getElementById("leadsList");
-  if (!sorted.length) {
-    list.innerHTML = `<p class="muted">No leads in pipeline. Submit a company on the left or click <strong>Reset 5 Sample Leads</strong>.</p>`;
+  if (!filtered.length) {
+    list.innerHTML = `<p class="muted" style="padding:18px 0;">No leads match this filter.</p>`;
     return;
   }
-  list.innerHTML = sorted.map(l => {
+
+  list.innerHTML = filtered.map(l => {
     const q = l.qualification;
-    const badgeCls = q.priority_tier === "Hot" ? "danger" : q.priority_tier === "Warm" ? "warn" : "";
+    const badgeCls = q.priority_tier === "Hot" ? "ok" : q.priority_tier === "Warm" ? "warn" : "";
+    const barColor = q.priority_tier === "Hot" ? "var(--emerald)" : q.priority_tier === "Warm" ? "var(--amber)" : "var(--dim)";
     return `
       <div class="lead-card">
-        <div class="lead-top">
-          <div><strong>${esc(l.company_name)}</strong> <span class="muted">· ${esc(q.company_size_estimate)}</span></div>
+        <div class="lead-head">
+          <div>
+            <span class="lead-name">${esc(l.company_name)}</span>
+            <span class="muted" style="margin-left:8px;">${esc(q.company_size_estimate)}</span>
+          </div>
           <div class="row" style="gap:6px;">
             <span class="badge ${badgeCls}">${q.priority_tier} · ${q.fit_score}/100</span>
+            <button class="btn-ghost btn-xs" onclick="copyLeadOutreach(${l.id})">Copy Draft</button>
             <button class="btn-ghost btn-xs" onclick="deleteLead(${l.id})">Delete</button>
           </div>
         </div>
-        <div class="tags">${q.detected_signals.map(s => `<span class="tag">${esc(s)}</span>`).join("")}</div>
-        <p class="muted"><strong>Subject:</strong> ${esc(q.suggested_subject_line)}</p>
-        <p class="muted" style="margin-top:3px;"><strong>Angle:</strong> ${esc(q.recommended_outreach_angle)}</p>
+        <div class="score-track"><div class="score-fill" style="width:${q.fit_score}%;background:${barColor};"></div></div>
+        <div class="wrap-row" style="gap:6px;">
+          ${q.detected_signals.length ? q.detected_signals.map(s => `<span class="badge">${esc(s)}</span>`).join("") : `<span class="muted">No high-intent signals matched</span>`}
+        </div>
+        <div class="outreach-box">
+          <strong>Subject:</strong> ${esc(q.suggested_subject_line)}<br />
+          <span class="muted">${esc(q.recommended_outreach_angle)}</span>
+        </div>
         <details>
-          <summary>Inspect 3 tool-call traces (${l.latency_ms} ms)</summary>
-          <pre>${esc(JSON.stringify(l.tool_trace, null, 2))}</pre>
+          <summary>Inspect 3 sequential tool-call traces (${l.latency_ms} ms)</summary>
+          ${l.tool_trace.map((t, i) => `
+            <div class="trace-step">
+              <div class="trace-name">${i + 1}. ${esc(t.tool_name)}()</div>
+              <div class="trace-json">${esc(JSON.stringify(t.result))}</div>
+            </div>`).join("")}
         </details>
       </div>`;
   }).join("");
@@ -403,29 +534,33 @@ function qualifyNewLead() {
   const name = document.getElementById("leadName").value.trim();
   const website = document.getElementById("leadUrl").value.trim();
   const description = document.getElementById("leadDesc").value.trim();
-  const msg = document.getElementById("leadFormMsg");
   if (name.length < 2 || description.length < 10) {
-    msg.textContent = "Please enter a company name and description (10+ characters).";
+    showToast("Enter a company name & description (10+ chars)");
     return;
   }
-  leadsState.push(runLeadPipeline({ company_name: name, website, description }));
+  const lead = runLeadPipeline({ company_name: name, website, description });
+  leadsState.push(lead);
   document.getElementById("leadName").value = "";
   document.getElementById("leadUrl").value = "";
   document.getElementById("leadDesc").value = "";
-  msg.textContent = `Qualified "${name}" and added to pipeline.`;
-  renderLeads();
+  setLeadFilter("All");
+  showToast(`Qualified ${name} → ${lead.qualification.priority_tier} (${lead.qualification.fit_score}/100)`);
 }
 
 function deleteLead(id) {
   leadsState = leadsState.filter(l => l.id !== id);
   renderLeads();
+  showToast("Lead removed");
 }
 
 function resetSampleLeads() {
   nextLeadId = 1;
   leadsState = SAMPLE_LEADS.map(runLeadPipeline);
-  document.getElementById("leadFormMsg").textContent = "Loaded 5 sample B2B leads.";
+  leadTierFilter = "All";
+  document.getElementById("leadSearch").value = "";
+  document.querySelectorAll("#leadFilterPills .chip").forEach(c => c.classList.toggle("active", c.dataset.tier === "All"));
   renderLeads();
+  showToast("Loaded 5 sample B2B leads");
 }
 
 // =====================================================================
@@ -472,14 +607,14 @@ function classifyTicket(ticket, variant) {
   return JSON.stringify({ category, priority, summary: ticket.slice(0, 70) });
 }
 
+let evalFilter = "all";
+let lastEvalData = null;
 let lastEvalMarkdown = "";
 
 function evaluateVariant(variant) {
   const overhead = variant === "v2_structured" ? 145 : 65;
   const rows = EVAL_DATASET.map(c => {
-    const t0 = performance.now();
     const raw = classifyTicket(c.input, variant);
-    const ms = performance.now() - t0;
     let parsed = null;
     try { parsed = JSON.parse(raw); } catch {}
     const valid = !!parsed && typeof parsed === "object";
@@ -488,70 +623,81 @@ function evaluateVariant(variant) {
     const passed = valid && catOk && priOk;
     const inTok = overhead + Math.max(1, Math.floor(c.input.length / 4));
     const outTok = Math.max(1, Math.floor(raw.length / 4));
-    return { ...c, parsed, raw, valid, catOk, priOk, passed, ms, inTok, outTok };
+    return { ...c, parsed, raw, valid, catOk, priOk, passed, inTok, outTok };
   });
   const n = rows.length;
   const avgIn = rows.reduce((s, r) => s + r.inTok, 0) / n;
   const avgOut = rows.reduce((s, r) => s + r.outTok, 0) / n;
   return {
-    variant,
-    rows,
+    variant, rows,
     passRate: +(rows.filter(r => r.passed).length / n * 100).toFixed(1),
     validJson: +(rows.filter(r => r.valid).length / n * 100).toFixed(1),
     catAcc: +(rows.filter(r => r.catOk).length / n * 100).toFixed(1),
     priAcc: +(rows.filter(r => r.priOk).length / n * 100).toFixed(1),
-    avgMs: +(rows.reduce((s, r) => s + r.ms, 0) / n).toFixed(3),
     costPer1k: +(avgIn * 0.00015 + avgOut * 0.0006).toFixed(4),
     failures: rows.filter(r => !r.passed).map(r => r.id)
   };
 }
 
-function runEvalSuite() {
+function updateEvalThreshold(val) {
+  document.getElementById("thresholdVal").textContent = val + "%";
+  renderEvalView();
+}
+
+function setEvalFilter(mode) {
+  evalFilter = mode;
+  document.querySelectorAll("#evalFilterPills .chip").forEach(c => c.classList.toggle("active", c.dataset.evalfilter === mode));
+  renderEvalTable();
+}
+
+function runEvalSuite(notify = false) {
+  lastEvalData = {
+    v1: evaluateVariant("v1_naive"),
+    v2: evaluateVariant("v2_structured")
+  };
+  document.getElementById("heroEval").textContent = lastEvalData.v2.passRate + "%";
+  renderEvalView();
+  if (notify) showToast("Regression suite completed (16/16 cases graded)");
+}
+
+function renderEvalView() {
+  if (!lastEvalData) return;
+  const { v1, v2 } = lastEvalData;
   const threshold = Number(document.getElementById("failThreshold").value);
-  const v1 = evaluateVariant("v1_naive");
-  const v2 = evaluateVariant("v2_structured");
   const ciPass = v2.passRate >= threshold;
 
-  document.getElementById("evalSummary").innerHTML = `
-    <div class="card">
-      <div class="card-head">
-        <span class="card-title">Comparison Summary</span>
-        <span class="badge ${ciPass ? 'ok' : 'danger'}">CI Gate (${threshold}%): ${ciPass ? 'PASS' : 'FAIL'}</span>
-      </div>
-      <div class="bar-row">
-        <div class="bar-label"><span><code>v1_naive</code> Pass Rate</span><strong>${v1.passRate}%</strong></div>
-        <div class="bar-track"><div class="bar-fill" style="width:${v1.passRate}%;background:var(--warn);"></div></div>
-      </div>
-      <div class="bar-row">
-        <div class="bar-label"><span><code>v2_structured</code> Pass Rate</span><strong>${v2.passRate}%</strong></div>
-        <div class="bar-track"><div class="bar-fill" style="width:${v2.passRate}%;background:var(--success);"></div></div>
-      </div>
-      <div class="table-wrap">
-        <table>
-          <thead><tr><th>Variant</th><th>Pass Rate</th><th>Valid JSON</th><th>Category Acc</th><th>Priority Acc</th><th>Est. Cost / 1k req</th></tr></thead>
-          <tbody>
-            ${[v1, v2].map(s => `<tr>
-              <td><code>${s.variant}</code></td><td>${s.passRate}%</td><td>${s.validJson}%</td>
-              <td>${s.catAcc}%</td><td>${s.priAcc}%</td><td>$${s.costPer1k.toFixed(4)}</td>
-            </tr>`).join("")}
-          </tbody>
-        </table>
-      </div>
-    </div>`;
+  const banner = document.getElementById("ciBanner");
+  banner.classList.toggle("fail", !ciPass);
+  document.getElementById("ciBannerTitle").textContent = `CI QUALITY GATE: ${ciPass ? "PASS" : "FAIL"}`;
+  document.getElementById("ciBannerSub").textContent =
+    `v2_structured scored ${v2.passRate}% against --fail-below ${threshold}% (exit code ${ciPass ? 0 : 1})`;
 
-  document.getElementById("evalTable").innerHTML = `
-    <table>
-      <thead><tr><th>ID</th><th>Ticket Input</th><th>Expected</th><th>Actual (v2)</th><th>Status</th></tr></thead>
-      <tbody>
-        ${v2.rows.map(r => `<tr>
-          <td><code>${r.id}</code></td>
-          <td dir="${detectLang(r.input) === 'ar' ? 'rtl' : 'ltr'}">${esc(r.input)}</td>
-          <td><code>${r.expected.category} / ${r.expected.priority}</code></td>
-          <td><code>${r.parsed ? r.parsed.category + ' / ' + r.parsed.priority : 'INVALID'}</code></td>
-          <td><span class="badge ${r.passed ? 'ok' : 'danger'}">${r.passed ? 'PASS' : 'FAIL'}</span></td>
-        </tr>`).join("")}
-      </tbody>
-    </table>`;
+  const deltaPass = (v2.passRate - v1.passRate).toFixed(1);
+  const deltaJson = (v2.validJson - v1.validJson).toFixed(1);
+
+  document.getElementById("evalCompare").innerHTML = `
+    <div class="variant-box">
+      <div class="card-header" style="margin-bottom:6px;">
+        <code>v1_naive</code>
+        <span class="badge warn">Baseline</span>
+      </div>
+      <div class="kpi-val">${v1.passRate}%</div>
+      <div class="bar-row"><div class="bar-meta"><span>Valid JSON</span><span>${v1.validJson}%</span></div><div class="bar-track"><div class="bar-fill" style="width:${v1.validJson}%;background:var(--amber);"></div></div></div>
+      <div class="bar-row"><div class="bar-meta"><span>Category Acc</span><span>${v1.catAcc}%</span></div><div class="bar-track"><div class="bar-fill" style="width:${v1.catAcc}%;background:var(--amber);"></div></div></div>
+      <div class="bar-row"><div class="bar-meta"><span>Priority Acc</span><span>${v1.priAcc}%</span></div><div class="bar-track"><div class="bar-fill" style="width:${v1.priAcc}%;background:var(--amber);"></div></div></div>
+      <div class="muted" style="margin-top:10px;font-family:var(--font-mono);font-size:0.74rem;">est. cost: $${v1.costPer1k.toFixed(4)} / 1k req</div>
+    </div>
+    <div class="variant-box winner">
+      <div class="card-header" style="margin-bottom:6px;">
+        <code>v2_structured</code>
+        <span class="badge ok">+${deltaPass}% vs baseline</span>
+      </div>
+      <div class="kpi-val" style="color:var(--emerald);">${v2.passRate}%</div>
+      <div class="bar-row"><div class="bar-meta"><span>Valid JSON (+${deltaJson}%)</span><span>${v2.validJson}%</span></div><div class="bar-track"><div class="bar-fill" style="width:${v2.validJson}%;background:var(--emerald);"></div></div></div>
+      <div class="bar-row"><div class="bar-meta"><span>Category Acc</span><span>${v2.catAcc}%</span></div><div class="bar-track"><div class="bar-fill" style="width:${v2.catAcc}%;background:var(--emerald);"></div></div></div>
+      <div class="bar-row"><div class="bar-meta"><span>Priority Acc</span><span>${v2.priAcc}%</span></div><div class="bar-track"><div class="bar-fill" style="width:${v2.priAcc}%;background:var(--emerald);"></div></div></div>
+      <div class="muted" style="margin-top:10px;font-family:var(--font-mono);font-size:0.74rem;">est. cost: $${v2.costPer1k.toFixed(4)} / 1k req</div>
+    </div>`;
 
   lastEvalMarkdown = [
     "# LLM Prompt Regression Evaluation Report",
@@ -566,6 +712,35 @@ function runEvalSuite() {
     "",
     `Failed (\`v2_structured\`): ${v2.failures.join(", ") || "None"}`
   ].join("\n");
+
+  renderEvalTable();
+}
+
+function renderEvalTable() {
+  if (!lastEvalData) return;
+  const rows = lastEvalData.v2.rows.filter(r => {
+    if (evalFilter === "pass") return r.passed;
+    if (evalFilter === "fail") return !r.passed;
+    return true;
+  });
+  document.getElementById("evalTable").innerHTML = `
+    <table>
+      <thead><tr><th>ID</th><th>Ticket Input</th><th>Expected</th><th>Actual (v2)</th><th>Status</th></tr></thead>
+      <tbody>
+        ${rows.map(r => `<tr>
+          <td><code>${r.id}</code></td>
+          <td dir="${detectLang(r.input) === 'ar' ? 'rtl' : 'ltr'}">${esc(r.input)}</td>
+          <td><code>${r.expected.category} / ${r.expected.priority}</code></td>
+          <td><code>${r.parsed ? r.parsed.category + ' / ' + r.parsed.priority : 'INVALID'}</code></td>
+          <td><span class="badge ${r.passed ? 'ok' : 'danger'}">${r.passed ? 'PASS' : 'FAIL'}</span></td>
+        </tr>`).join("")}
+      </tbody>
+    </table>`;
+}
+
+function copyEvalReport() {
+  if (!lastEvalMarkdown) runEvalSuite();
+  copyText(lastEvalMarkdown, "Markdown report copied");
 }
 
 function downloadEvalReport() {
@@ -575,9 +750,11 @@ function downloadEvalReport() {
   a.href = URL.createObjectURL(blob);
   a.download = "eval_report.md";
   a.click();
+  showToast("Downloaded eval_report.md");
 }
 
 // ---------------- INIT ----------------
 rebuildRagIndex();
+appendRagWelcome();
 resetSampleLeads();
-runEvalSuite();
+runEvalSuite(false);
