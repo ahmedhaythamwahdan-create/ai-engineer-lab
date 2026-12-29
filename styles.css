@@ -54,6 +54,7 @@ html, body { height: 100%; background: var(--bg); color: var(--text); font-famil
   color: var(--muted); text-decoration: none; cursor: pointer;
   border: none; background: transparent; width: 100%; text-align: left;
   transition: all 0.12s ease;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
 }
 .nav-item:hover { background: var(--surface); color: var(--text); }
 .nav-item.active { background: var(--surface); color: var(--text); font-weight: 600; }
@@ -194,10 +195,10 @@ html, body { height: 100%; background: var(--bg); color: var(--text); font-famil
 }
 .dropdown-menu {
   position: absolute; bottom: calc(100% + 8px); left: 0; z-index: 80;
-  width: 248px; padding: 6px;
-  background: #1c1c22; border: 1px solid var(--border-strong);
+  width: 284px; padding: 6px;
+  background: #18181d; border: 1px solid rgba(255,255,255,0.16);
   border-radius: 12px;
-  box-shadow: 0 18px 42px rgba(0, 0, 0, 0.58), 0 0 0 1px rgba(255,255,255,0.03);
+  box-shadow: 0 20px 48px rgba(0, 0, 0, 0.72), 0 0 0 1px rgba(255,255,255,0.04);
   opacity: 0; transform: translateY(6px) scale(0.98);
   pointer-events: none; transition: all 0.14s ease;
 }
@@ -268,9 +269,10 @@ html, body { height: 100%; background: var(--bg); color: var(--text); font-famil
 
 /* Toast */
 .toast {
-  position: fixed; bottom: 82px; left: 50%; transform: translateX(-50%) translateY(10px);
+  position: fixed; bottom: 136px; left: calc(50% + 124px); transform: translateX(-50%) translateY(10px);
   background: var(--text); color: var(--bg);
   padding: 8px 16px; border-radius: 999px; font-size: 0.8rem; font-weight: 600;
+  box-shadow: 0 10px 26px rgba(0, 0, 0, 0.55);
   opacity: 0; pointer-events: none; transition: all 0.2s ease; z-index: 99;
 }
 .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
