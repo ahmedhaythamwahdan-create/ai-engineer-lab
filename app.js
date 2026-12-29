@@ -31,9 +31,10 @@ function switchTab(id) {
 document.addEventListener("keydown", e => {
   const tag = (e.target.tagName || "").toLowerCase();
   if (tag === "input" || tag === "textarea") return;
-  if (e.key === "1") switchTab("leads");
-  if (e.key === "2") switchTab("eval");
-  if (e.key === "3") switchTab("rag");
+  if (e.key === "1") switchTab("optimizer");
+  if (e.key === "2") switchTab("leads");
+  if (e.key === "3") switchTab("eval");
+  if (e.key === "4") switchTab("rag");
 });
 
 // =====================================================================
@@ -894,11 +895,30 @@ function copyOptStarterById(idx) {
 function appendOptWelcome() {
   const thread = document.getElementById("optChatThread");
   thread.innerHTML = `
-    <div class="msg msg-assistant" style="border-style:dashed;">
-      <div class="wrap-row"><span class="badge ok">Prompt Coach Ready</span><span class="badge">6 platforms supported</span></div>
-      <p class="muted" style="margin-top:6px;">
-        Choose which AI chat or coding agent you're using in the dropdown below, paste your rough prompt, and I'll grade it, strip filler words, rewrite it cleanly to save credits, and suggest the right skills &amp; connectors.
+    <div class="chat-empty">
+      <div class="badge ok" style="margin-bottom:12px;">Prompt Coach · 6 Platforms Supported</div>
+      <h2>Optimize your prompt before you burn credits.</h2>
+      <p class="muted" style="max-width:520px;margin:0 auto;">
+        Pick your AI tool from the dropdown below, paste your rough idea, and get a tighter, platform-tailored prompt plus matching skills, MCPs, and a <code>CLAUDE.md</code> / <code>AGENTS.md</code> starter.
       </p>
+      <div class="starter-grid">
+        <button class="starter-card" onclick="fillOptExample('please build an awesome web app with supabase database and auth')">
+          <strong>New SaaS MVP</strong>
+          <span>Supabase database + auth + web dashboard</span>
+        </button>
+        <button class="starter-card" onclick="fillOptExample('fix the login bug in app/auth.py without changing unrelated code')">
+          <strong>Debug Auth Bug</strong>
+          <span>Scoped minimal-diff fix inside one file</span>
+        </button>
+        <button class="starter-card" onclick="fillOptExample('deploy my FastAPI AI chatbot to Cloudflare Workers with GitHub CI')">
+          <strong>Cloudflare + CI Deploy</strong>
+          <span>Workers deployment + automated checks</span>
+        </button>
+        <button class="starter-card" onclick="fillOptExample('write a RAG pipeline with embeddings and evaluation tests in pytest')">
+          <strong>RAG + Eval Harness</strong>
+          <span>AI pipeline with strict verification tests</span>
+        </button>
+      </div>
     </div>`;
 }
 
@@ -936,6 +956,8 @@ function runPromptOptimizer() {
   input.value = "";
 
   const thread = document.getElementById("optChatThread");
+  const emptyState = thread.querySelector(".chat-empty");
+  if (emptyState) emptyState.remove();
   const pInfo = OPT_PLATFORMS[selectedOptPlatform];
 
   const userMsg = document.createElement("div");

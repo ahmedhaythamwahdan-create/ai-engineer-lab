@@ -7,7 +7,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="styles.css?v=7" />
+  <link rel="stylesheet" href="styles.css?v=8" />
 </head>
 <body>
   <header class="navbar">
@@ -47,18 +47,66 @@
 
     <div class="tab-bar">
       <div class="tabs" role="tablist">
-        <button class="tab-btn active" data-tab="leads" onclick="switchTab('leads')">
-          AI Lead Pipeline <span class="kbd">1</span>
+        <button class="tab-btn active" data-tab="optimizer" onclick="switchTab('optimizer')">
+          Prompt Optimizer Chat <span class="kbd">1</span>
+        </button>
+        <button class="tab-btn" data-tab="leads" onclick="switchTab('leads')">
+          AI Lead Pipeline <span class="kbd">2</span>
         </button>
         <button class="tab-btn" data-tab="eval" onclick="switchTab('eval')">
-          LLM Eval Harness <span class="kbd">2</span>
+          LLM Eval Harness <span class="kbd">3</span>
         </button>
         <button class="tab-btn" data-tab="rag" onclick="switchTab('rag')">
-          Bilingual RAG <span class="kbd">3</span>
+          Bilingual RAG <span class="kbd">4</span>
         </button>
       </div>
-      <span class="tab-hint">Tip: press 1, 2, or 3 to switch tools</span>
+      <span class="tab-hint">Tip: press 1–4 to switch tools</span>
     </div>
+
+    <!-- TAB 1: DEDICATED FULL PROMPT OPTIMIZER CHAT -->
+    <section id="panel-optimizer" class="panel active">
+      <div class="full-chat-shell">
+        <div class="full-chat-topbar">
+          <div class="row" style="gap:10px;">
+            <span class="card-title">Prompt Optimizer Chat</span>
+            <span class="badge ok">6-param rubric · Credit Saver</span>
+          </div>
+          <div class="row" style="gap:8px;">
+            <button class="btn-ghost btn-xs" onclick="clearOptChat()">New chat</button>
+            <a class="card-meta" href="https://github.com/ahmedhaythamwahdan-create/llm-eval-harness" target="_blank" rel="noopener">optimizer.py ↗</a>
+          </div>
+        </div>
+
+        <div id="optChatThread" class="full-chat-thread"></div>
+
+        <div class="full-chat-composer">
+          <div class="composer-box">
+            <textarea id="optPromptInput" class="composer-textarea" placeholder="Message Prompt Optimizer… paste any rough prompt for Claude Code, Antigravity, Codex, Claude, Gemini, or ChatGPT"></textarea>
+            <div class="composer-bar">
+              <div class="row" style="gap:8px; flex-wrap:wrap;">
+                <span class="muted" style="font-size:0.75rem;">Target platform:</span>
+                <select id="optPlatformSelect" class="opt-select" onchange="selectedOptPlatform=this.value">
+                  <optgroup label="Coding Agents">
+                    <option value="claude_code" selected>Claude Code</option>
+                    <option value="antigravity">Google Antigravity (Gemini)</option>
+                    <option value="codex">OpenAI Codex</option>
+                  </optgroup>
+                  <optgroup label="Chat Platforms">
+                    <option value="claude">Claude</option>
+                    <option value="gemini">Gemini</option>
+                    <option value="chatgpt">ChatGPT</option>
+                  </optgroup>
+                </select>
+              </div>
+              <div class="row" style="gap:8px;">
+                <span class="muted" style="font-size:0.72rem;">Enter to send · Shift+Enter newline</span>
+                <button class="btn btn-emerald" onclick="runPromptOptimizer()">Optimize ↑</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
 
     <!-- TAB 1: BILINGUAL RAG ASSISTANT -->
     <section id="panel-rag" class="panel">
@@ -109,7 +157,7 @@
     </section>
 
     <!-- TAB 2: AI LEAD PIPELINE -->
-    <section id="panel-leads" class="panel active">
+    <section id="panel-leads" class="panel">
       <div class="kpi-grid">
         <div class="kpi-card"><div class="kpi-label">Total Leads</div><div class="kpi-val" id="kpiLeadsTotal">0</div></div>
         <div class="kpi-card"><div class="kpi-label">Hot Tier (≥75)</div><div class="kpi-val" id="kpiLeadsHot" style="color:var(--emerald);">0</div></div>
@@ -154,50 +202,6 @@
 
     <!-- TAB 3: LLM EVAL HARNESS -->
     <section id="panel-eval" class="panel">
-      <div class="card" style="margin-bottom:16px;">
-        <div class="card-header">
-          <div>
-            <span class="card-title">Prompt Optimizer Chat</span>
-            <p class="muted" style="margin-top:2px;">Pick your AI tool from the dropdown, paste your prompt, and get a cleaner, credit-saving rewrite with recommended skills &amp; connectors.</p>
-          </div>
-          <div class="row" style="gap:6px;">
-            <button class="btn-ghost btn-xs" onclick="clearOptChat()">Clear chat</button>
-            <a class="card-meta" href="https://github.com/ahmedhaythamwahdan-create/llm-eval-harness" target="_blank" rel="noopener">optimizer.py ↗</a>
-          </div>
-        </div>
-
-        <div id="optChatThread" class="opt-chat-box"></div>
-
-        <div class="wrap-row" style="margin-bottom:10px;">
-          <button class="chip" onclick="fillOptExample('please build an awesome web app with supabase database and auth')">New SaaS MVP</button>
-          <button class="chip" onclick="fillOptExample('fix the login bug in app/auth.py without changing unrelated code')">Debug Auth Bug</button>
-          <button class="chip" onclick="fillOptExample('deploy my FastAPI AI chatbot to Cloudflare Workers with GitHub CI')">Cloudflare + CI</button>
-        </div>
-
-        <div class="opt-composer">
-          <div>
-            <label for="optPlatformSelect" style="margin-top:0;">Target AI Platform</label>
-            <select id="optPlatformSelect" class="opt-select" onchange="selectedOptPlatform=this.value">
-              <optgroup label="Coding Agents">
-                <option value="claude_code" selected>Claude Code</option>
-                <option value="antigravity">Google Antigravity (Gemini)</option>
-                <option value="codex">OpenAI Codex</option>
-              </optgroup>
-              <optgroup label="Chat Platforms">
-                <option value="claude">Claude</option>
-                <option value="gemini">Gemini</option>
-                <option value="chatgpt">ChatGPT</option>
-              </optgroup>
-            </select>
-          </div>
-          <div>
-            <label for="optPromptInput" style="margin-top:0;">Your Prompt (Enter to optimize, Shift+Enter for new line)</label>
-            <textarea id="optPromptInput" class="opt-input" placeholder="e.g. please build an awesome SaaS dashboard with Supabase database and auth"></textarea>
-          </div>
-          <button class="btn btn-emerald" style="height:42px;" onclick="runPromptOptimizer()">Optimize</button>
-        </div>
-      </div>
-
       <div id="ciBanner" class="ci-banner">
         <div>
           <div class="ci-title" id="ciBannerTitle">CI QUALITY GATE: PASS</div>
@@ -256,6 +260,6 @@
   </main>
 
   <div id="toast" class="toast"></div>
-  <script src="app.js?v=7"></script>
+  <script src="app.js?v=8"></script>
 </body>
 </html>
