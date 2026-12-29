@@ -838,8 +838,152 @@ function downloadEvalReport() {
   showToast("Downloaded eval_report.md");
 }
 
+// =====================================================================
+// PROMPT OPTIMIZER & PLATFORM SKILL/CONNECTOR RECOMMENDER
+// =====================================================================
+const OPT_PLATFORMS = {
+  claude_code: { label: "Claude Code", tips: ["Keep a concise CLAUDE.md with stack, commands, and conventions.", "Ask for minimal diffs + 1 targeted test command to slash credits.", "Use /clear between tasks and /compact when context grows."] },
+  antigravity: { label: "Google Antigravity", tips: ["Keep HANDOFF.md updated and batch independent reads/edits in parallel.", "Use the browser subagent only for live UI checks; use pytest/node for logic.", "Reference exact file paths to avoid broad directory scans."] },
+  codex: { label: "OpenAI Codex", tips: ["Give exact target paths, invariants, and one runnable test command.", "Forbid unrelated formatting or dependency changes to cut token churn."] },
+  claude: { label: "Claude", tips: ["Use structured Markdown/XML sections and attach only relevant files.", "Ask for no preamble/fluff to cut output tokens."] },
+  gemini: { label: "Gemini", tips: ["Place the exact task and output format at the end after structured context.", "Skip filler explanations and request a concise verification checklist."] },
+  chatgpt: { label: "ChatGPT", tips: ["Specify strict output format (JSON/table/bullets) and hard length limits.", "Provide 1-2 short examples instead of long abstract rules."] }
+};
+
+const OPT_DOMAINS = {
+  database: { kws: ["sql","postgres","supabase","mysql","sqlite","database","db","schema","migration"], skills: ["supabase-postgres-best-practices", "Schema & migration review"], conn: { claude_code: ["Supabase MCP","Postgres MCP"], antigravity: ["Supabase Plugin","Postgres MCP"], codex: ["Local SQL CLI"], claude: ["Supabase connector","Upload schema.sql"], gemini: ["Attach schema.sql"], chatgpt: ["Upload schema.sql","Code Interpreter"] } },
+  frontend: { kws: ["ui","frontend","react","next","html","css","tailwind","dashboard","web app","website"], skills: ["a11y-debugging", "web-perf / CWV", "Responsive RTL/LTR QA"], conn: { claude_code: ["Playwright MCP","Chrome DevTools MCP"], antigravity: ["Chrome DevTools Plugin","Browser Subagent"], codex: ["Playwright headless"], claude: ["Artifacts preview"], gemini: ["Canvas preview"], chatgpt: ["Canvas preview"] } },
+  cloudflare: { kws: ["cloudflare","worker","wrangler","r2","d1","kv","durable object","pages"], skills: ["workers-best-practices", "wrangler", "cf-cli"], conn: { claude_code: ["Cloudflare Docs MCP","wrangler CLI"], antigravity: ["Cloudflare Plugin","wrangler CLI"], codex: ["wrangler CLI"], claude: ["Cloudflare docs URL"], gemini: ["Cloudflare docs URL"], chatgpt: ["Web search / docs"] } },
+  github_ci: { kws: ["github","git","pr","ci","cd","action","deploy","repo","commit"], skills: ["PR review checklist", "CI test gating"], conn: { claude_code: ["GitHub MCP","gh CLI"], antigravity: ["GitHub Plugin","gh CLI"], codex: ["GitHub / gh CLI"], claude: ["GitHub connector"], gemini: ["GitHub repo import"], chatgpt: ["GitHub connector"] } },
+  api_backend: { kws: ["api","fastapi","backend","endpoint","rest","webhook","auth","jwt","python","node"], skills: ["pytest / unit tests", "Security & SSRF audit", "OpenAPI validation"], conn: { claude_code: ["Context7 MCP","pytest / curl CLI"], antigravity: ["Context7 Plugin","run_command pytest"], codex: ["pytest / httpx runner"], claude: ["Upload OpenAPI spec"], gemini: ["Attach API spec"], chatgpt: ["Code Interpreter"] } },
+  ai_llm: { kws: ["ai","llm","rag","prompt","agent","chatbot","eval","embedding","openai","gemini","claude"], skills: ["Prompt regression evals", "Pydantic JSON schemas", "Guardrails & cost tracking"], conn: { claude_code: ["Context7 MCP","Eval harness CLI"], antigravity: ["Gemini API Plugin","Eval harness CLI"], codex: ["Eval harness CLI"], claude: ["Upload dataset JSON"], gemini: ["Gemini API docs"], chatgpt: ["Upload dataset JSON"] } }
+};
+
+let selectedOptPlatform = "claude_code";
+let lastOptimizedPrompt = "";
+
+function selectOptPlatform(key) {
+  selectedOptPlatform = key;
+  document.querySelectorAll("#optPlatformPills .chip").forEach(c => c.classList.toggle("active", c.dataset.platform === key));
+  if (document.getElementById("optPromptInput").value.trim()) runPromptOptimizer();
+}
+
+function fillOptExample(text) {
+  document.getElementById("optPromptInput").value = text;
+  runPromptOptimizer();
+}
+
+function copyOptimizedPrompt() {
+  if (lastOptimizedPrompt) copyText(lastOptimizedPrompt, "Optimized prompt copied!");
+}
+
+function runPromptOptimizer() {
+  const raw = document.getElementById("optPromptInput").value.trim();
+  const out = document.getElementById("optOutput");
+  if (!raw) { showToast("Enter a prompt to evaluate first"); return; }
+
+  const low = raw.toLowerCase();
+  const words = raw.split(/\s+/).length;
+  const issues = [];
+
+  let clarity = /\b(build|create|fix|refactor|add|implement|write|design|audit|optimize|debug|generate)\b/.test(low) ? 10 : 4;
+  if (words >= 8) clarity += 6;
+  if (words >= 18) clarity += 4;
+  clarity = Math.min(20, clarity);
+  if (clarity < 14) issues.push("Goal is too vague — causes extra clarifying round-trips.");
+
+  const scopeHits = (low.match(/\b(only|don't|do not|must|without|avoid|minimal|exact|no extra|limit|using|stack|framework)\b/g) || []).length;
+  const scope = Math.min(20, scopeHits * 6 + (/\b(python|fastapi|react|next|js|ts|sql|supabase|cloudflare|node)\b/.test(low) ? 4 : 0));
+  if (scope < 12) issues.push("Missing constraints/stack — agent may over-engineer or guess wrong tools.");
+
+  const hasFile = /[\w/-]+\.(py|js|ts|tsx|jsx|html|css|sql|json|md|toml|yml)\b/.test(raw);
+  const context = Math.min(15, (hasFile ? 10 : 0) + (/\b(file|repo|folder|endpoint|table|component|schema|existing|current)\b/.test(low) ? 5 : 2));
+  if (context < 10) issues.push("No target file paths — wastes credits scanning the repo.");
+
+  const hasVerify = /\b(test|pytest|verify|check|assert|acceptance|criteria|lint|build|run)\b/.test(low);
+  const verify = hasVerify ? 15 : 3;
+  if (!hasVerify) issues.push("No verification step — higher risk of bugs and retry loops.");
+
+  const fluff = (low.match(/\b(please|maybe|kind of|sort of|really|very|amazing|awesome|super|everything|best possible)\b/g) || []).length;
+  const eff = (words >= 12 && words <= 140) ? Math.max(6, 15 - fluff * 3) : (words < 12 ? 6 : Math.max(4, 13 - fluff * 2));
+  if (fluff > 1) issues.push("Filler words add noise without constraining output.");
+
+  const fmt = /\b(json|markdown|table|bullet|diff|summary|list|format|concise|steps)\b/.test(low) ? 15 : 4;
+  if (fmt < 10) issues.push("No output format specified — encourages verbose token-heavy replies.");
+
+  const breakdown = [
+    { name: "Goal Clarity", score: clarity, max: 20 },
+    { name: "Scope & Rules", score: scope, max: 20 },
+    { name: "Context / Files", score: context, max: 15 },
+    { name: "Verification", score: verify, max: 15 },
+    { name: "Credit Efficiency", score: eff, max: 15 },
+    { name: "Output Format", score: fmt, max: 15 }
+  ];
+  const total = breakdown.reduce((s, p) => s + p.score, 0);
+  const grade = total >= 85 ? "A" : total >= 70 ? "B" : total >= 50 ? "C" : "D";
+  const savings = Math.max(12, Math.min(62, Math.round((100 - total) * 0.65)));
+
+  const domains = Object.entries(OPT_DOMAINS).filter(([, cfg]) => cfg.kws.some(kw => new RegExp(`\\b${kw.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\b`).test(low))).map(([k]) => k);
+  const activeDomains = domains.length ? domains : ["api_backend"];
+  const domainLine = activeDomains.map(d => d.replace("_", " ")).join(", ");
+  const cleanGoal = raw.replace(/\.$/, "");
+
+  const skills = [], conns = [];
+  activeDomains.forEach(d => {
+    OPT_DOMAINS[d].skills.forEach(s => { if (!skills.includes(s)) skills.push(s); });
+    (OPT_DOMAINS[d].conn[selectedOptPlatform] || []).forEach(c => { if (!conns.includes(c)) conns.push(c); });
+  });
+
+  if (selectedOptPlatform === "claude_code") {
+    lastOptimizedPrompt = `## Goal\n${cleanGoal}.\n\n## Scope & Credit-Saving Rules\n- Domain: ${domainLine}.\n- Inspect only relevant files (do not scan unrelated directories).\n- Reuse existing patterns and dependencies; no unrequested refactors.\n- Plan briefly first if editing >3 files, then apply minimal diffs.\n\n## Verification\n- Run the narrowest relevant test/build check once and report exact pass/fail output.\n\n## Final Response\n- Concise bullets only: files changed, decisions, test result, open follow-ups.`;
+  } else if (selectedOptPlatform === "antigravity") {
+    lastOptimizedPrompt = `## Objective\n${cleanGoal}.\n\n## Execution Rules (Low Credit Usage)\n- Domain: ${domainLine}.\n- Check HANDOFF.md if present; batch independent reads/edits in parallel.\n- Keep changes strictly scoped — no unrelated rewrites.\n- Use skills/MCPs only when directly needed.\n\n## Done When\n- Relevant tests/syntax checks pass.\n- Summary lists changed files, verification output, and next step (<8 lines).`;
+  } else if (selectedOptPlatform === "codex") {
+    lastOptimizedPrompt = `Task: ${cleanGoal}.\nDomain: ${domainLine}.\n\nConstraints:\n- Minimal diff only; follow existing style.\n- Do not touch unrelated files, lockfiles, or add unnecessary dependencies.\n- No long explanations or re-pasting full files.\n\nVerification:\n- Run targeted tests/lint and fix only errors from this change.\n\nOutput:\n- Short summary: files touched, command run, result.`;
+  } else {
+    lastOptimizedPrompt = `Role: Senior engineer specializing in ${domainLine}.\nTask: ${cleanGoal}.\n\nConstraints:\n- Be concise and production-focused; skip intro fluff.\n- Ask at most 2 clarifying questions ONLY if blocked.\n- Prioritize security, clarity, and minimal complexity.\n\nOutput format:\n1. Brief approach (3 bullets max)\n2. Ready-to-use code or structured artifact\n3. Quick verification checklist / edge cases`;
+  }
+
+  const pInfo = OPT_PLATFORMS[selectedOptPlatform];
+  const gCls = grade === "A" ? "ok" : grade === "B" ? "warn" : "danger";
+  out.innerHTML = `
+    <div style="border-top:1px solid var(--border);padding-top:14px;margin-top:6px;">
+      <div class="wrap-row" style="justify-content:space-between;margin-bottom:10px;">
+        <div class="wrap-row">
+          <span class="grade-pill ${grade}">${grade}</span>
+          <span class="badge ${gCls}">Original Score: ${total}/100</span>
+          <span class="badge ok">~${savings}% est. credit savings</span>
+          <span class="badge">Target: ${esc(pInfo.label)}</span>
+        </div>
+        <button class="btn btn-xs" onclick="copyOptimizedPrompt()">Copy Optimized Prompt</button>
+      </div>
+      <div class="param-grid">
+        ${breakdown.map(p => {
+          const pct = Math.round((p.score / p.max) * 100);
+          const col = pct >= 70 ? "var(--emerald)" : pct >= 40 ? "var(--amber)" : "var(--rose)";
+          return `<div class="param-item"><div class="param-meta"><span>${p.name}</span><strong>${p.score}/${p.max}</strong></div><div class="bar-track" style="height:4px;"><div class="bar-fill" style="width:${pct}%;background:${col};"></div></div></div>`;
+        }).join("")}
+      </div>
+      ${issues.length ? `<div class="risk-box"><strong>Why the original burns credits:</strong> ${issues.map(esc).join(" · ")}</div>` : ""}
+      <pre style="white-space:pre-wrap;margin-top:10px;line-height:1.55;">${esc(lastOptimizedPrompt)}</pre>
+      <div class="compare-grid" style="margin-top:12px;margin-bottom:0;">
+        <div class="variant-box" style="padding:12px;">
+          <div class="telemetry-title" style="margin-bottom:8px;"><span>Recommended Skills</span></div>
+          <div class="wrap-row">${skills.slice(0, 6).map(s => `<span class="badge ok">${esc(s)}</span>`).join("")}</div>
+        </div>
+        <div class="variant-box" style="padding:12px;">
+          <div class="telemetry-title" style="margin-bottom:8px;"><span>Connectors / MCPs for ${esc(pInfo.label)}</span></div>
+          <div class="wrap-row">${conns.slice(0, 6).map(c => `<span class="badge">${esc(c)}</span>`).join("")}</div>
+        </div>
+      </div>
+      <p class="muted" style="margin-top:10px;font-size:0.76rem;"><strong>${esc(pInfo.label)} tips:</strong> ${pInfo.tips.map(esc).join(" · ")}</p>
+    </div>`;
+}
+
 // ---------------- INIT ----------------
 rebuildRagIndex();
 appendRagWelcome();
 resetSampleLeads(false);
 runEvalSuite(false);
+document.getElementById("optPromptInput").value = "please build an awesome web app with supabase database and auth";
+runPromptOptimizer();
