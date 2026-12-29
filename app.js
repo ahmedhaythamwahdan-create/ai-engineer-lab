@@ -31,9 +31,9 @@ function switchTab(id) {
 document.addEventListener("keydown", e => {
   const tag = (e.target.tagName || "").toLowerCase();
   if (tag === "input" || tag === "textarea") return;
-  if (e.key === "1") switchTab("rag");
-  if (e.key === "2") switchTab("leads");
-  if (e.key === "3") switchTab("eval");
+  if (e.key === "1") switchTab("leads");
+  if (e.key === "2") switchTab("eval");
+  if (e.key === "3") switchTab("rag");
 });
 
 // =====================================================================
@@ -409,6 +409,9 @@ let leadsState = [];
 let nextLeadId = 1;
 let leadTierFilter = "All";
 
+const PAIN_KW = ["manual","slow","high volume","churn","backlog","cost","scale","bottleneck","hiring","delay"];
+const READY_KW = ["series a","series b","funded","expanding","looking to","evaluating","reduce","automate","improve","fast-growing","scaling","urgent","budget","lower"];
+
 function runLeadPipeline(raw) {
   const t0 = performance.now();
   const text = `${raw.description} ${raw.website || ""}`.toLowerCase();
@@ -425,13 +428,38 @@ function runLeadPipeline(raw) {
   else if (/series a|series b|scaling|fast-growing|mid-size/.test(text)) sizeBand = "Growth (20-200)";
   else if (/seed|early-stage|solo|boutique/.test(text)) sizeBand = "Startup (1-19)";
 
-  let score = 30 + Math.min(signals.length * 12, 48);
-  if (sizeBand.includes("Growth") || sizeBand.includes("Mid-Market")) score += 18;
-  else if (sizeBand.includes("Enterprise")) score += 12;
-  else if (sizeBand.includes("Startup")) score += 6;
-  const pains = ["manual","slow","high volume","churn","backlog","cost","scale","bottleneck","hiring"].filter(w => text.includes(w));
-  score = Math.min(100, Math.max(0, score + Math.min(pains.length * 4, 12)));
-  const tier = score >= 75 ? "Hot" : score >= 50 ? "Warm" : "Cold";
+  const coreSignals = signals.filter(s => s !== "MENA / Multilingual");
+  const icpPts = Math.min(coreSignals.length * 8 + (coreSignals.length ? 3 : 0), 25);
+  const sizePts = sizeBand.includes("Growth") ? 20 : sizeBand.includes("Mid-Market") ? 18 : sizeBand.includes("Enterprise") ? 14 : sizeBand.includes("Startup") ? 7 : 6;
+  const pains = PAIN_KW.filter(w => text.includes(w));
+  const painPts = Math.min(pains.length * 6 + (pains.length ? 2 : 0), 20);
+  const readyHits = READY_KW.filter(w => text.includes(w));
+  const readyPts = Math.min(readyHits.length * 5, 15);
+  const hasUrl = (raw.website || "").trim().startsWith("http");
+  const dataPts = (hasUrl ? 4 : 0) + (headcount !== null ? 3 : 0) + (raw.description.trim().length >= 80 ? 3 : 0);
+  const geoPts = signals.includes("MENA / Multilingual") ? 10 : (/europe|us|canada|uk|global|remote/.test(text) ? 6 : 3);
+
+  const breakdown = [
+    { name: "ICP Signals", score: icpPts, max: 25 },
+    { name: "Company Size", score: sizePts, max: 20 },
+    { name: "Pain & Urgency", score: painPts, max: 20 },
+    { name: "Readiness", score: readyPts, max: 15 },
+    { name: "Data Quality", score: dataPts, max: 10 },
+    { name: "Geo / Bilingual", score: geoPts, max: 10 }
+  ];
+
+  const score = Math.min(100, Math.max(0, breakdown.reduce((s, p) => s + p.score, 0)));
+  let tier = "Cold", grade = "D", channel = "Low-Touch Nurture", nextAction = "Disqualify from active outbound queue.";
+  if (score >= 75) { tier = "Hot"; grade = "A"; channel = "LinkedIn + Cold Email"; nextAction = "Book discovery call within 24h using tailored ROI audit."; }
+  else if (score >= 55) { tier = "Warm"; grade = "B"; channel = "Cold Email"; nextAction = "Send 2-step value sequence and enrich missing data."; }
+  else if (score >= 40) { tier = "Cold"; grade = "C"; channel = "Low-Touch Nurture"; nextAction = "Add to nurture list; revisit after hiring/funding."; }
+
+  const risks = [];
+  if (!coreSignals.length) risks.push("No core B2B/AI/support signals detected.");
+  if (sizeBand.includes("Startup") || sizeBand.includes("Unknown")) risks.push("Small or unverified team size may limit deal value.");
+  if (!pains.length) risks.push("No explicit operational pain or urgency indicators.");
+  if (!hasUrl) risks.push("Missing valid website URL for verification.");
+
   const primary = (signals[0] || "workflow automation").toLowerCase();
 
   return {
@@ -440,15 +468,20 @@ function runLeadPipeline(raw) {
     qualification: {
       fit_score: score,
       priority_tier: tier,
+      grade,
       company_size_estimate: sizeBand,
       detected_signals: signals,
+      score_breakdown: breakdown,
+      disqualification_risks: risks,
+      recommended_channel: channel,
+      next_best_action: nextAction,
       suggested_subject_line: `Quick idea for ${raw.company_name}'s ${primary} workflow`,
       recommended_outreach_angle: `Lead with a concise ROI case study around ${primary} and offer a 15-minute workflow audit.`
     },
     tool_trace: [
       { tool_name: "detect_tech_signals", result: { signals, signal_count: signals.length } },
       { tool_name: "estimate_company_size", result: { estimated_band: sizeBand, explicit_headcount: headcount } },
-      { tool_name: "calculate_icp_score", result: { fit_score: score, priority_tier: tier, pain_keywords_found: pains } }
+      { tool_name: "calculate_icp_score", result: { fit_score: score, grade, priority_tier: tier, parameters: 6, risks: risks.length } }
     ],
     latency_ms: (performance.now() - t0).toFixed(2)
   };
@@ -472,7 +505,6 @@ function renderLeads() {
   const sorted = [...leadsState].sort((a, b) => b.qualification.fit_score - a.qualification.fit_score);
 
   document.getElementById("kpiLeadsTotal").textContent = sorted.length;
-  document.getElementById("heroLeads").textContent = sorted.length;
   document.getElementById("kpiLeadsHot").textContent = sorted.filter(l => l.qualification.priority_tier === "Hot").length;
   const avg = sorted.length ? Math.round(sorted.reduce((s, l) => s + l.qualification.fit_score, 0) / sorted.length) : null;
   document.getElementById("kpiLeadsAvg").textContent = avg !== null ? `${avg}/100` : "—";
@@ -500,9 +532,12 @@ function renderLeads() {
     return `
       <div class="lead-card">
         <div class="lead-head">
-          <div>
-            <span class="lead-name">${esc(l.company_name)}</span>
-            <span class="muted" style="margin-left:8px;">${esc(q.company_size_estimate)}</span>
+          <div class="row" style="gap:8px;">
+            <span class="grade-pill ${q.grade}">${q.grade}</span>
+            <div>
+              <span class="lead-name">${esc(l.company_name)}</span>
+              <span class="muted" style="margin-left:8px;">${esc(q.company_size_estimate)}</span>
+            </div>
           </div>
           <div class="row" style="gap:6px;">
             <span class="badge ${badgeCls}">${q.priority_tier} · ${q.fit_score}/100</span>
@@ -511,10 +546,23 @@ function renderLeads() {
           </div>
         </div>
         <div class="score-track"><div class="score-fill" style="width:${q.fit_score}%;background:${barColor};"></div></div>
-        <div class="wrap-row" style="gap:6px;">
-          ${q.detected_signals.length ? q.detected_signals.map(s => `<span class="badge">${esc(s)}</span>`).join("") : `<span class="muted">No high-intent signals matched</span>`}
+        <div class="param-grid">
+          ${q.score_breakdown.map(p => {
+            const pct = Math.round((p.score / p.max) * 100);
+            const col = pct >= 70 ? "var(--emerald)" : pct >= 40 ? "var(--amber)" : "var(--dim)";
+            return `<div class="param-item">
+              <div class="param-meta"><span>${esc(p.name)}</span><strong>${p.score}/${p.max}</strong></div>
+              <div class="bar-track" style="height:4px;"><div class="bar-fill" style="width:${pct}%;background:${col};"></div></div>
+            </div>`;
+          }).join("")}
         </div>
+        <div class="wrap-row" style="gap:6px;margin-top:9px;">
+          <span class="badge ok">${esc(q.recommended_channel)}</span>
+          ${q.detected_signals.map(s => `<span class="badge">${esc(s)}</span>`).join("")}
+        </div>
+        ${q.disqualification_risks.length ? `<div class="risk-box"><strong>Risk flags:</strong> ${q.disqualification_risks.map(esc).join(" · ")}</div>` : ""}
         <div class="outreach-box">
+          <strong>Next action:</strong> ${esc(q.next_best_action)}<br />
           <strong>Subject:</strong> ${esc(q.suggested_subject_line)}<br />
           <span class="muted">${esc(q.recommended_outreach_angle)}</span>
         </div>
@@ -611,29 +659,45 @@ let evalFilter = "all";
 let lastEvalData = null;
 let lastEvalMarkdown = "";
 
+const ALLOWED_CATS = new Set(["billing","technical","shipping","account","general"]);
+const ALLOWED_PRIS = new Set(["high","medium","low"]);
+
 function evaluateVariant(variant) {
   const overhead = variant === "v2_structured" ? 145 : 65;
   const rows = EVAL_DATASET.map(c => {
+    const inputLang = detectLang(c.input);
     const raw = classifyTicket(c.input, variant);
     let parsed = null;
     try { parsed = JSON.parse(raw); } catch {}
     const valid = !!parsed && typeof parsed === "object";
+    const schemaOk = valid && "category" in parsed && "priority" in parsed && "summary" in parsed;
     const catOk = valid && parsed.category === c.expected.category;
     const priOk = valid && parsed.priority === c.expected.priority;
-    const passed = valid && catOk && priOk;
+    const enumOk = valid && ALLOWED_CATS.has(parsed.category) && ALLOWED_PRIS.has(parsed.priority);
+    const summary = valid ? String(parsed.summary || "").trim() : "";
+    const langOk = !!summary && detectLang(summary) === inputLang;
+    const conciseOk = summary.length > 0 && summary.length <= 80;
+    const weighted = (valid ? 15 : 0) + (schemaOk ? 15 : 0) + (catOk ? 25 : 0) + (priOk ? 20 : 0) + (enumOk ? 10 : 0) + (langOk ? 10 : 0) + (conciseOk ? 5 : 0);
+    const passed = schemaOk && catOk && priOk && enumOk;
     const inTok = overhead + Math.max(1, Math.floor(c.input.length / 4));
     const outTok = Math.max(1, Math.floor(raw.length / 4));
-    return { ...c, parsed, raw, valid, catOk, priOk, passed, inTok, outTok };
+    return { ...c, parsed, raw, valid, schemaOk, catOk, priOk, enumOk, langOk, conciseOk, weighted, passed, inTok, outTok };
   });
   const n = rows.length;
+  const pct = fn => +(rows.filter(fn).length / n * 100).toFixed(1);
   const avgIn = rows.reduce((s, r) => s + r.inTok, 0) / n;
   const avgOut = rows.reduce((s, r) => s + r.outTok, 0) / n;
   return {
     variant, rows,
-    passRate: +(rows.filter(r => r.passed).length / n * 100).toFixed(1),
-    validJson: +(rows.filter(r => r.valid).length / n * 100).toFixed(1),
-    catAcc: +(rows.filter(r => r.catOk).length / n * 100).toFixed(1),
-    priAcc: +(rows.filter(r => r.priOk).length / n * 100).toFixed(1),
+    passRate: pct(r => r.passed),
+    weightedScore: +(rows.reduce((s, r) => s + r.weighted, 0) / n).toFixed(1),
+    validJson: pct(r => r.valid),
+    schemaOk: pct(r => r.schemaOk),
+    catAcc: pct(r => r.catOk),
+    priAcc: pct(r => r.priOk),
+    enumValid: pct(r => r.enumOk),
+    langMatch: pct(r => r.langOk),
+    concise: pct(r => r.conciseOk),
     costPer1k: +(avgIn * 0.00015 + avgOut * 0.0006).toFixed(4),
     failures: rows.filter(r => !r.passed).map(r => r.id)
   };
@@ -655,7 +719,7 @@ function runEvalSuite(notify = false) {
     v1: evaluateVariant("v1_naive"),
     v2: evaluateVariant("v2_structured")
   };
-  document.getElementById("heroEval").textContent = lastEvalData.v2.passRate + "%";
+  document.getElementById("heroEval").textContent = lastEvalData.v2.weightedScore + "%";
   renderEvalView();
   if (notify) showToast("Regression suite completed (16/16 cases graded)");
 }
@@ -672,43 +736,51 @@ function renderEvalView() {
   document.getElementById("ciBannerSub").textContent =
     `v2_structured scored ${v2.passRate}% against --fail-below ${threshold}% (exit code ${ciPass ? 0 : 1})`;
 
-  const deltaPass = (v2.passRate - v1.passRate).toFixed(1);
-  const deltaJson = (v2.validJson - v1.validJson).toFixed(1);
+  const deltaWeighted = (v2.weightedScore - v1.weightedScore).toFixed(1);
+  const metricsList = [
+    ["Valid JSON", "validJson"],
+    ["Schema Complete", "schemaOk"],
+    ["Category Acc", "catAcc"],
+    ["Priority Acc", "priAcc"],
+    ["Enum Valid (No Halluc.)", "enumValid"],
+    ["Language Match", "langMatch"],
+    ["Summary Concise", "concise"]
+  ];
+
+  const renderBars = (s, color) => metricsList.map(([label, key]) =>
+    `<div class="bar-row"><div class="bar-meta"><span>${label}</span><span>${s[key]}%</span></div><div class="bar-track"><div class="bar-fill" style="width:${s[key]}%;background:${color};"></div></div></div>`
+  ).join("");
 
   document.getElementById("evalCompare").innerHTML = `
     <div class="variant-box">
       <div class="card-header" style="margin-bottom:6px;">
         <code>v1_naive</code>
-        <span class="badge warn">Baseline</span>
+        <span class="badge warn">Baseline · pass ${v1.passRate}%</span>
       </div>
-      <div class="kpi-val">${v1.passRate}%</div>
-      <div class="bar-row"><div class="bar-meta"><span>Valid JSON</span><span>${v1.validJson}%</span></div><div class="bar-track"><div class="bar-fill" style="width:${v1.validJson}%;background:var(--amber);"></div></div></div>
-      <div class="bar-row"><div class="bar-meta"><span>Category Acc</span><span>${v1.catAcc}%</span></div><div class="bar-track"><div class="bar-fill" style="width:${v1.catAcc}%;background:var(--amber);"></div></div></div>
-      <div class="bar-row"><div class="bar-meta"><span>Priority Acc</span><span>${v1.priAcc}%</span></div><div class="bar-track"><div class="bar-fill" style="width:${v1.priAcc}%;background:var(--amber);"></div></div></div>
+      <div class="kpi-val">${v1.weightedScore}% <span class="muted" style="font-size:0.78rem;font-weight:500;">weighted</span></div>
+      ${renderBars(v1, "var(--amber)")}
       <div class="muted" style="margin-top:10px;font-family:var(--font-mono);font-size:0.74rem;">est. cost: $${v1.costPer1k.toFixed(4)} / 1k req</div>
     </div>
     <div class="variant-box winner">
       <div class="card-header" style="margin-bottom:6px;">
         <code>v2_structured</code>
-        <span class="badge ok">+${deltaPass}% vs baseline</span>
+        <span class="badge ok">+${deltaWeighted}% weighted · pass ${v2.passRate}%</span>
       </div>
-      <div class="kpi-val" style="color:var(--emerald);">${v2.passRate}%</div>
-      <div class="bar-row"><div class="bar-meta"><span>Valid JSON (+${deltaJson}%)</span><span>${v2.validJson}%</span></div><div class="bar-track"><div class="bar-fill" style="width:${v2.validJson}%;background:var(--emerald);"></div></div></div>
-      <div class="bar-row"><div class="bar-meta"><span>Category Acc</span><span>${v2.catAcc}%</span></div><div class="bar-track"><div class="bar-fill" style="width:${v2.catAcc}%;background:var(--emerald);"></div></div></div>
-      <div class="bar-row"><div class="bar-meta"><span>Priority Acc</span><span>${v2.priAcc}%</span></div><div class="bar-track"><div class="bar-fill" style="width:${v2.priAcc}%;background:var(--emerald);"></div></div></div>
+      <div class="kpi-val" style="color:var(--emerald);">${v2.weightedScore}% <span class="muted" style="font-size:0.78rem;font-weight:500;">weighted</span></div>
+      ${renderBars(v2, "var(--emerald)")}
       <div class="muted" style="margin-top:10px;font-family:var(--font-mono);font-size:0.74rem;">est. cost: $${v2.costPer1k.toFixed(4)} / 1k req</div>
     </div>`;
 
   lastEvalMarkdown = [
-    "# LLM Prompt Regression Evaluation Report",
+    "# LLM Prompt Regression Evaluation Report (7-Parameter Rubric)",
     "",
     `- Dataset size: **${EVAL_DATASET.length}** cases (EN + AR)`,
     `- CI Gate (\`--fail-below ${threshold}\`): **${ciPass ? "PASS" : "FAIL"}**`,
     "",
-    "| Variant | Pass Rate | Valid JSON | Category Acc | Priority Acc | Est. Cost / 1k req |",
-    "| :--- | :---: | :---: | :---: | :---: | :---: |",
-    `| \`v1_naive\` | ${v1.passRate}% | ${v1.validJson}% | ${v1.catAcc}% | ${v1.priAcc}% | $${v1.costPer1k.toFixed(4)} |`,
-    `| \`v2_structured\` | ${v2.passRate}% | ${v2.validJson}% | ${v2.catAcc}% | ${v2.priAcc}% | $${v2.costPer1k.toFixed(4)} |`,
+    "| Variant | Pass Rate | Weighted | JSON | Schema | Cat | Pri | Enum | Lang | Concise | Cost / 1k |",
+    "| :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |",
+    `| \`v1_naive\` | ${v1.passRate}% | ${v1.weightedScore}% | ${v1.validJson}% | ${v1.schemaOk}% | ${v1.catAcc}% | ${v1.priAcc}% | ${v1.enumValid}% | ${v1.langMatch}% | ${v1.concise}% | $${v1.costPer1k.toFixed(4)} |`,
+    `| \`v2_structured\` | ${v2.passRate}% | ${v2.weightedScore}% | ${v2.validJson}% | ${v2.schemaOk}% | ${v2.catAcc}% | ${v2.priAcc}% | ${v2.enumValid}% | ${v2.langMatch}% | ${v2.concise}% | $${v2.costPer1k.toFixed(4)} |`,
     "",
     `Failed (\`v2_structured\`): ${v2.failures.join(", ") || "None"}`
   ].join("\n");
@@ -725,14 +797,22 @@ function renderEvalTable() {
   });
   document.getElementById("evalTable").innerHTML = `
     <table>
-      <thead><tr><th>ID</th><th>Ticket Input</th><th>Expected</th><th>Actual (v2)</th><th>Status</th></tr></thead>
+      <thead><tr><th>ID</th><th>Ticket Input</th><th>Expected</th><th>7-Param Checks</th><th>Score</th></tr></thead>
       <tbody>
         ${rows.map(r => `<tr>
           <td><code>${r.id}</code></td>
           <td dir="${detectLang(r.input) === 'ar' ? 'rtl' : 'ltr'}">${esc(r.input)}</td>
           <td><code>${r.expected.category} / ${r.expected.priority}</code></td>
-          <td><code>${r.parsed ? r.parsed.category + ' / ' + r.parsed.priority : 'INVALID'}</code></td>
-          <td><span class="badge ${r.passed ? 'ok' : 'danger'}">${r.passed ? 'PASS' : 'FAIL'}</span></td>
+          <td><div class="metric-dots">
+            <span class="mdot ${r.valid ? '' : 'off'}">JSON</span>
+            <span class="mdot ${r.schemaOk ? '' : 'off'}">SCH</span>
+            <span class="mdot ${r.catOk ? '' : 'off'}">CAT</span>
+            <span class="mdot ${r.priOk ? '' : 'off'}">PRI</span>
+            <span class="mdot ${r.enumOk ? '' : 'off'}">ENUM</span>
+            <span class="mdot ${r.langOk ? '' : 'off'}">LANG</span>
+            <span class="mdot ${r.conciseOk ? '' : 'off'}">LEN</span>
+          </div></td>
+          <td><span class="badge ${r.passed ? 'ok' : 'danger'}">${r.weighted}%</span></td>
         </tr>`).join("")}
       </tbody>
     </table>`;

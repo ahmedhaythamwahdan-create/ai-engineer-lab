@@ -7,7 +7,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="styles.css?v=2" />
+  <link rel="stylesheet" href="styles.css?v=3" />
 </head>
 <body>
   <header class="navbar">
@@ -31,37 +31,37 @@
     <section class="hero">
       <div>
         <div class="eyebrow">Ahmed Wahdan · Alexandria, Egypt · Remote</div>
-        <h1>Applied AI systems, <span>built to be tested.</span></h1>
+        <h1>Production AI grading, <span>built to be audited.</span></h1>
         <p class="hero-sub">
-          Interactive browser workbench for three portfolio projects: bilingual EN/AR RAG with guardrails,
-          structured B2B lead qualification with tool-call traces, and a CI-ready LLM prompt regression harness.
+          Flagship interactive demos for <strong>multi-parameter B2B lead qualification</strong> (6 weighted parameters + risk flags)
+          and a <strong>7-metric LLM prompt regression harness</strong> with CI gates — plus a bilingual EN/AR RAG assistant.
         </p>
       </div>
       <aside class="hero-telemetry">
-        <div class="telemetry-title"><span>Live Engine Telemetry</span><span>v1.0</span></div>
+        <div class="telemetry-title"><span>Live Engine Telemetry</span><span>v2.0</span></div>
+        <div class="telemetry-row"><span>Lead Pipeline Rubric</span><strong class="ok">6 params · 100 pts</strong></div>
+        <div class="telemetry-row"><span>Eval Weighted (v2_structured)</span><strong class="ok" id="heroEval">98.4%</strong></div>
         <div class="telemetry-row"><span>RAG Indexed Chunks</span><strong id="heroChunks">0</strong></div>
-        <div class="telemetry-row"><span>Qualified B2B Leads</span><strong id="heroLeads">0</strong></div>
-        <div class="telemetry-row"><span>Eval Suite (v2_structured)</span><strong class="ok" id="heroEval">93.8%</strong></div>
       </aside>
     </section>
 
     <div class="tab-bar">
       <div class="tabs" role="tablist">
-        <button class="tab-btn active" data-tab="rag" onclick="switchTab('rag')">
-          Bilingual RAG Assistant <span class="kbd">1</span>
-        </button>
-        <button class="tab-btn" data-tab="leads" onclick="switchTab('leads')">
-          AI Lead Pipeline <span class="kbd">2</span>
+        <button class="tab-btn active" data-tab="leads" onclick="switchTab('leads')">
+          AI Lead Pipeline <span class="kbd">1</span>
         </button>
         <button class="tab-btn" data-tab="eval" onclick="switchTab('eval')">
-          LLM Eval Harness <span class="kbd">3</span>
+          LLM Eval Harness <span class="kbd">2</span>
+        </button>
+        <button class="tab-btn" data-tab="rag" onclick="switchTab('rag')">
+          Bilingual RAG <span class="kbd">3</span>
         </button>
       </div>
       <span class="tab-hint">Tip: press 1, 2, or 3 to switch tools</span>
     </div>
 
     <!-- TAB 1: BILINGUAL RAG ASSISTANT -->
-    <section id="panel-rag" class="panel active">
+    <section id="panel-rag" class="panel">
       <div class="split">
         <aside class="card">
           <div class="card-header">
@@ -109,7 +109,7 @@
     </section>
 
     <!-- TAB 2: AI LEAD PIPELINE -->
-    <section id="panel-leads" class="panel">
+    <section id="panel-leads" class="panel active">
       <div class="kpi-grid">
         <div class="kpi-card"><div class="kpi-label">Total Leads</div><div class="kpi-val" id="kpiLeadsTotal">0</div></div>
         <div class="kpi-card"><div class="kpi-label">Hot Tier (≥75)</div><div class="kpi-val" id="kpiLeadsHot" style="color:var(--emerald);">0</div></div>
@@ -166,7 +166,7 @@
         <div class="card-header">
           <div>
             <span class="card-title">Prompt Regression Runner</span>
-            <p class="muted" style="margin-top:2px;">16 EN/AR customer support triage cases comparing <code>v1_naive</code> vs. <code>v2_structured</code>.</p>
+            <p class="muted" style="margin-top:2px;">16 EN/AR support triage cases graded across <strong>7 weighted parameters</strong> comparing <code>v1_naive</code> vs. <code>v2_structured</code>.</p>
           </div>
           <a class="card-meta" href="https://github.com/ahmedhaythamwahdan-create/llm-eval-harness" target="_blank" rel="noopener">llm-eval-harness ↗</a>
         </div>
@@ -209,6 +209,6 @@
   </main>
 
   <div id="toast" class="toast"></div>
-  <script src="app.js?v=2"></script>
+  <script src="app.js?v=3"></script>
 </body>
 </html>
