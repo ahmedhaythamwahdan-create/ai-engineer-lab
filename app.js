@@ -553,14 +553,14 @@ function deleteLead(id) {
   showToast("Lead removed");
 }
 
-function resetSampleLeads() {
+function resetSampleLeads(notify = true) {
   nextLeadId = 1;
   leadsState = SAMPLE_LEADS.map(runLeadPipeline);
   leadTierFilter = "All";
   document.getElementById("leadSearch").value = "";
   document.querySelectorAll("#leadFilterPills .chip").forEach(c => c.classList.toggle("active", c.dataset.tier === "All"));
   renderLeads();
-  showToast("Loaded 5 sample B2B leads");
+  if (notify) showToast("Loaded 5 sample B2B leads");
 }
 
 // =====================================================================
@@ -756,5 +756,5 @@ function downloadEvalReport() {
 // ---------------- INIT ----------------
 rebuildRagIndex();
 appendRagWelcome();
-resetSampleLeads();
+resetSampleLeads(false);
 runEvalSuite(false);
