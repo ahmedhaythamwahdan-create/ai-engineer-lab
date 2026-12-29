@@ -83,6 +83,7 @@ function cleanGoalText(raw) {
   return raw
     .replace(/\b(please|can you|could you|i want you to|i would like you to|kind of|sort of|really|very|super|amazing|awesome|best possible|maybe)\b/gi, "")
     .replace(/\s{2,}/g, " ")
+    .replace(/\ban\s+([bcdfghjklmnpqrstvwxyz])/gi, "a $1")
     .trim()
     .replace(/^[,.\s]+/, "")
     .replace(/\.$/, "") || raw.trim();
