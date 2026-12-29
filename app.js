@@ -860,12 +860,23 @@ const OPT_DOMAINS = {
 };
 
 let selectedOptPlatform = "claude_code";
-let lastOptimizedPrompt = "";
+let optHistory = [];
 
-function selectOptPlatform(key) {
-  selectedOptPlatform = key;
-  document.querySelectorAll("#optPlatformPills .chip").forEach(c => c.classList.toggle("active", c.dataset.platform === key));
-  if (document.getElementById("optPromptInput").value.trim()) runPromptOptimizer();
+function appendOptWelcome() {
+  const thread = document.getElementById("optChatThread");
+  thread.innerHTML = `
+    <div class="msg msg-assistant" style="border-style:dashed;">
+      <div class="wrap-row"><span class="badge ok">Prompt Coach Ready</span><span class="badge">6 platforms supported</span></div>
+      <p class="muted" style="margin-top:6px;">
+        Choose which AI chat or coding agent you're using in the dropdown below, paste your rough prompt, and I'll grade it, strip filler words, rewrite it cleanly to save credits, and suggest the right skills &amp; connectors.
+      </p>
+    </div>`;
+}
+
+function clearOptChat() {
+  optHistory = [];
+  appendOptWelcome();
+  showToast("Optimizer chat cleared");
 }
 
 function fillOptExample(text) {
@@ -873,14 +884,34 @@ function fillOptExample(text) {
   runPromptOptimizer();
 }
 
-function copyOptimizedPrompt() {
-  if (lastOptimizedPrompt) copyText(lastOptimizedPrompt, "Optimized prompt copied!");
+function copyOptById(idx) {
+  if (optHistory[idx]) copyText(optHistory[idx], "Optimized prompt copied!");
+}
+
+function stripFillerWords(text) {
+  return text
+    .replace(/\b(please|can you|could you|i want you to|i would like you to|kind of|sort of|really|very|super|amazing|awesome|best possible|maybe)\b/gi, "")
+    .replace(/\s{2,}/g, " ")
+    .trim()
+    .replace(/^[,.\s]+/, "")
+    .replace(/\.$/, "");
 }
 
 function runPromptOptimizer() {
-  const raw = document.getElementById("optPromptInput").value.trim();
-  const out = document.getElementById("optOutput");
-  if (!raw) { showToast("Enter a prompt to evaluate first"); return; }
+  const input = document.getElementById("optPromptInput");
+  const raw = input.value.trim();
+  const sel = document.getElementById("optPlatformSelect");
+  if (sel) selectedOptPlatform = sel.value;
+  if (!raw) { showToast("Type a prompt first"); return; }
+  input.value = "";
+
+  const thread = document.getElementById("optChatThread");
+  const pInfo = OPT_PLATFORMS[selectedOptPlatform];
+
+  const userMsg = document.createElement("div");
+  userMsg.className = "msg msg-user";
+  userMsg.innerHTML = `<div style="font-size:0.7rem;color:var(--dim);font-family:var(--font-mono);margin-bottom:3px;">For ${esc(pInfo.label)}</div>${esc(raw)}`;
+  thread.appendChild(userMsg);
 
   const low = raw.toLowerCase();
   const words = raw.split(/\s+/).length;
@@ -926,7 +957,7 @@ function runPromptOptimizer() {
   const domains = Object.entries(OPT_DOMAINS).filter(([, cfg]) => cfg.kws.some(kw => new RegExp(`\\b${kw.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\b`).test(low))).map(([k]) => k);
   const activeDomains = domains.length ? domains : ["api_backend"];
   const domainLine = activeDomains.map(d => d.replace("_", " ")).join(", ");
-  const cleanGoal = raw.replace(/\.$/, "");
+  const cleanGoal = stripFillerWords(raw) || raw.replace(/\.$/, "");
 
   const skills = [], conns = [];
   activeDomains.forEach(d => {
@@ -934,56 +965,63 @@ function runPromptOptimizer() {
     (OPT_DOMAINS[d].conn[selectedOptPlatform] || []).forEach(c => { if (!conns.includes(c)) conns.push(c); });
   });
 
+  let optimized = "";
   if (selectedOptPlatform === "claude_code") {
-    lastOptimizedPrompt = `## Goal\n${cleanGoal}.\n\n## Scope & Credit-Saving Rules\n- Domain: ${domainLine}.\n- Inspect only relevant files (do not scan unrelated directories).\n- Reuse existing patterns and dependencies; no unrequested refactors.\n- Plan briefly first if editing >3 files, then apply minimal diffs.\n\n## Verification\n- Run the narrowest relevant test/build check once and report exact pass/fail output.\n\n## Final Response\n- Concise bullets only: files changed, decisions, test result, open follow-ups.`;
+    optimized = `## Goal\n${cleanGoal}.\n\n## Scope & Credit-Saving Rules\n- Domain: ${domainLine}.\n- Inspect only relevant files (do not scan unrelated directories).\n- Reuse existing patterns and dependencies; no unrequested refactors.\n- Plan briefly first if editing >3 files, then apply minimal diffs.\n\n## Verification\n- Run the narrowest relevant test/build check once and report exact pass/fail output.\n\n## Final Response\n- Concise bullets only: files changed, decisions, test result, open follow-ups.`;
   } else if (selectedOptPlatform === "antigravity") {
-    lastOptimizedPrompt = `## Objective\n${cleanGoal}.\n\n## Execution Rules (Low Credit Usage)\n- Domain: ${domainLine}.\n- Check HANDOFF.md if present; batch independent reads/edits in parallel.\n- Keep changes strictly scoped — no unrelated rewrites.\n- Use skills/MCPs only when directly needed.\n\n## Done When\n- Relevant tests/syntax checks pass.\n- Summary lists changed files, verification output, and next step (<8 lines).`;
+    optimized = `## Objective\n${cleanGoal}.\n\n## Execution Rules (Low Credit Usage)\n- Domain: ${domainLine}.\n- Check HANDOFF.md if present; batch independent reads/edits in parallel.\n- Keep changes strictly scoped — no unrelated rewrites.\n- Use skills/MCPs only when directly needed.\n\n## Done When\n- Relevant tests/syntax checks pass.\n- Summary lists changed files, verification output, and next step (<8 lines).`;
   } else if (selectedOptPlatform === "codex") {
-    lastOptimizedPrompt = `Task: ${cleanGoal}.\nDomain: ${domainLine}.\n\nConstraints:\n- Minimal diff only; follow existing style.\n- Do not touch unrelated files, lockfiles, or add unnecessary dependencies.\n- No long explanations or re-pasting full files.\n\nVerification:\n- Run targeted tests/lint and fix only errors from this change.\n\nOutput:\n- Short summary: files touched, command run, result.`;
+    optimized = `Task: ${cleanGoal}.\nDomain: ${domainLine}.\n\nConstraints:\n- Minimal diff only; follow existing style.\n- Do not touch unrelated files, lockfiles, or add unnecessary dependencies.\n- No long explanations or re-pasting full files.\n\nVerification:\n- Run targeted tests/lint and fix only errors from this change.\n\nOutput:\n- Short summary: files touched, command run, result.`;
   } else {
-    lastOptimizedPrompt = `Role: Senior engineer specializing in ${domainLine}.\nTask: ${cleanGoal}.\n\nConstraints:\n- Be concise and production-focused; skip intro fluff.\n- Ask at most 2 clarifying questions ONLY if blocked.\n- Prioritize security, clarity, and minimal complexity.\n\nOutput format:\n1. Brief approach (3 bullets max)\n2. Ready-to-use code or structured artifact\n3. Quick verification checklist / edge cases`;
+    optimized = `Role: Senior engineer specializing in ${domainLine}.\nTask: ${cleanGoal}.\n\nConstraints:\n- Be concise and production-focused; skip intro fluff.\n- Ask at most 2 clarifying questions ONLY if blocked.\n- Prioritize security, clarity, and minimal complexity.\n\nOutput format:\n1. Brief approach (3 bullets max)\n2. Ready-to-use code or structured artifact\n3. Quick verification checklist / edge cases`;
   }
 
-  const pInfo = OPT_PLATFORMS[selectedOptPlatform];
+  const idx = optHistory.push(optimized) - 1;
   const gCls = grade === "A" ? "ok" : grade === "B" ? "warn" : "danger";
-  out.innerHTML = `
-    <div style="border-top:1px solid var(--border);padding-top:14px;margin-top:6px;">
-      <div class="wrap-row" style="justify-content:space-between;margin-bottom:10px;">
-        <div class="wrap-row">
-          <span class="grade-pill ${grade}">${grade}</span>
-          <span class="badge ${gCls}">Original Score: ${total}/100</span>
-          <span class="badge ok">~${savings}% est. credit savings</span>
-          <span class="badge">Target: ${esc(pInfo.label)}</span>
-        </div>
-        <button class="btn btn-xs" onclick="copyOptimizedPrompt()">Copy Optimized Prompt</button>
+
+  const botMsg = document.createElement("div");
+  botMsg.className = "msg msg-assistant";
+  botMsg.innerHTML = `
+    <div class="wrap-row" style="justify-content:space-between;margin-bottom:8px;">
+      <div class="wrap-row">
+        <span class="grade-pill ${grade}">${grade}</span>
+        <span class="badge ${gCls}">Original: ${total}/100</span>
+        <span class="badge ok">~${savings}% est. credits saved</span>
+        <span class="badge">${esc(pInfo.label)}</span>
       </div>
-      <div class="param-grid">
-        ${breakdown.map(p => {
-          const pct = Math.round((p.score / p.max) * 100);
-          const col = pct >= 70 ? "var(--emerald)" : pct >= 40 ? "var(--amber)" : "var(--rose)";
-          return `<div class="param-item"><div class="param-meta"><span>${p.name}</span><strong>${p.score}/${p.max}</strong></div><div class="bar-track" style="height:4px;"><div class="bar-fill" style="width:${pct}%;background:${col};"></div></div></div>`;
-        }).join("")}
-      </div>
-      ${issues.length ? `<div class="risk-box"><strong>Why the original burns credits:</strong> ${issues.map(esc).join(" · ")}</div>` : ""}
-      <pre style="white-space:pre-wrap;margin-top:10px;line-height:1.55;">${esc(lastOptimizedPrompt)}</pre>
-      <div class="compare-grid" style="margin-top:12px;margin-bottom:0;">
-        <div class="variant-box" style="padding:12px;">
-          <div class="telemetry-title" style="margin-bottom:8px;"><span>Recommended Skills</span></div>
-          <div class="wrap-row">${skills.slice(0, 6).map(s => `<span class="badge ok">${esc(s)}</span>`).join("")}</div>
-        </div>
-        <div class="variant-box" style="padding:12px;">
-          <div class="telemetry-title" style="margin-bottom:8px;"><span>Connectors / MCPs for ${esc(pInfo.label)}</span></div>
-          <div class="wrap-row">${conns.slice(0, 6).map(c => `<span class="badge">${esc(c)}</span>`).join("")}</div>
-        </div>
-      </div>
-      <p class="muted" style="margin-top:10px;font-size:0.76rem;"><strong>${esc(pInfo.label)} tips:</strong> ${pInfo.tips.map(esc).join(" · ")}</p>
-    </div>`;
+      <button class="btn btn-xs" onclick="copyOptById(${idx})">Copy Prompt</button>
+    </div>
+    <div class="param-grid">
+      ${breakdown.map(p => {
+        const pct = Math.round((p.score / p.max) * 100);
+        const col = pct >= 70 ? "var(--emerald)" : pct >= 40 ? "var(--amber)" : "var(--rose)";
+        return `<div class="param-item"><div class="param-meta"><span>${p.name}</span><strong>${p.score}/${p.max}</strong></div><div class="bar-track" style="height:4px;"><div class="bar-fill" style="width:${pct}%;background:${col};"></div></div></div>`;
+      }).join("")}
+    </div>
+    ${issues.length ? `<div class="risk-box"><strong>Credit leaks fixed:</strong> ${issues.map(esc).join(" · ")}</div>` : ""}
+    <pre style="white-space:pre-wrap;margin-top:9px;line-height:1.55;">${esc(optimized)}</pre>
+    <div class="wrap-row" style="margin-top:9px;gap:6px;">
+      <span class="muted" style="font-size:0.74rem;">Skills:</span>
+      ${skills.slice(0, 4).map(s => `<span class="badge ok">${esc(s)}</span>`).join("")}
+      <span class="muted" style="font-size:0.74rem;margin-left:6px;">Connectors:</span>
+      ${conns.slice(0, 4).map(c => `<span class="badge">${esc(c)}</span>`).join("")}
+    </div>
+    <p class="muted" style="margin-top:8px;font-size:0.74rem;"><strong>${esc(pInfo.label)} tip:</strong> ${esc(pInfo.tips[0])}</p>
+  `;
+  thread.appendChild(botMsg);
+  thread.scrollTop = thread.scrollHeight;
 }
+
+document.getElementById("optPromptInput").addEventListener("keydown", e => {
+  if (e.key === "Enter" && !e.shiftKey) {
+    e.preventDefault();
+    runPromptOptimizer();
+  }
+});
 
 // ---------------- INIT ----------------
 rebuildRagIndex();
 appendRagWelcome();
 resetSampleLeads(false);
 runEvalSuite(false);
-document.getElementById("optPromptInput").value = "please build an awesome web app with supabase database and auth";
-runPromptOptimizer();
+appendOptWelcome();

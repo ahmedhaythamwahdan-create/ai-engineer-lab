@@ -396,6 +396,31 @@ input[type="range"] { accent-color: var(--emerald); cursor: pointer; }
 }
 .mdot.off { border-color: var(--rose-border); background: var(--rose-soft); color: var(--rose); }
 
+/* Prompt Optimizer Chat UI */
+.opt-chat-box {
+  background: var(--bg); border: 1px solid var(--border);
+  border-radius: 12px; padding: 14px;
+  max-height: 460px; overflow-y: auto;
+  display: flex; flex-direction: column; gap: 12px;
+  margin-bottom: 12px;
+}
+.opt-composer {
+  display: grid; grid-template-columns: 205px 1fr auto; gap: 8px;
+  align-items: end;
+}
+@media (max-width: 720px) { .opt-composer { grid-template-columns: 1fr; } }
+select.opt-select {
+  width: 100%; background: var(--surface-elevated); color: var(--text);
+  border: 1px solid var(--border-strong); border-radius: var(--radius-sm);
+  padding: 10px 12px; font-size: 0.84rem; font-family: inherit;
+  cursor: pointer; outline: none; height: 42px;
+}
+select.opt-select:focus { border-color: var(--emerald); }
+.opt-input {
+  min-height: 42px !important; max-height: 120px; height: 42px;
+  padding: 10px 12px !important; resize: none;
+}
+
 /* Toast */
 .toast {
   position: fixed; right: 22px; bottom: 22px; z-index: 60;
