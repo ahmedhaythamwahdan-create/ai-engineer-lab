@@ -7,7 +7,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="styles.css?v=3" />
+  <link rel="stylesheet" href="styles.css?v=4" />
 </head>
 <body>
   <header class="navbar">
@@ -119,15 +119,18 @@
 
       <div class="split">
         <aside class="card">
-          <div class="card-header"><span class="card-title">Qualify New Prospect</span></div>
+          <div class="card-header"><span class="card-title">Research &amp; Qualify</span></div>
           <label for="leadName">Company Name</label>
           <input type="text" id="leadName" placeholder="e.g. CairoCloud AI" />
-          <label for="leadUrl">Website (optional)</label>
+          <label for="leadUrl">Website URL (generates X-Ray research links)</label>
           <input type="text" id="leadUrl" placeholder="https://example.com" />
           <label for="leadDesc">Description / Discovery Notes</label>
           <textarea id="leadDesc" placeholder="Headcount, industry, pain points, bilingual or automation needs…"></textarea>
           <button class="btn btn-emerald btn-block" style="margin-top:12px;" onclick="qualifyNewLead()">Run Qualification Pipeline</button>
           <button class="btn-ghost btn-block" style="margin-top:8px;" onclick="resetSampleLeads()">Reset 5 Sample Leads</button>
+          <p class="muted" style="margin-top:10px;font-size:0.74rem;line-height:1.45;">
+            Browser demo generates compliant X-Ray search links for decision makers &amp; social intent. For live HTML crawling (<code>/about</code>, <code>/team</code>, <code>/careers</code>), run the FastAPI endpoint <code>POST /api/leads/research</code> from the repo.
+          </p>
         </aside>
 
         <main class="card">
@@ -209,6 +212,6 @@
   </main>
 
   <div id="toast" class="toast"></div>
-  <script src="app.js?v=3"></script>
+  <script src="app.js?v=4"></script>
 </body>
 </html>

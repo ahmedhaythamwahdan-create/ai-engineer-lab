@@ -566,6 +566,11 @@ function renderLeads() {
           <strong>Subject:</strong> ${esc(q.suggested_subject_line)}<br />
           <span class="muted">${esc(q.recommended_outreach_angle)}</span>
         </div>
+        <div class="wrap-row" style="gap:6px;margin-top:8px;">
+          <a class="card-meta" href="https://www.google.com/search?q=${encodeURIComponent(`site:linkedin.com/in "${l.company_name}" (CEO OR Founder OR CTO OR "Head of Sales" OR "Head of Support")`)}" target="_blank" rel="noopener">Find Decision Makers (LinkedIn) ↗</a>
+          <a class="card-meta" href="https://www.google.com/search?q=${encodeURIComponent(`site:linkedin.com/posts "${l.company_name}" (hiring OR AI OR support OR automation)`)}" target="_blank" rel="noopener">Social Intent Posts ↗</a>
+          <a class="card-meta" href="https://www.google.com/search?q=${encodeURIComponent(`"${l.company_name}" (funding OR launch OR expansion OR hiring)`)}" target="_blank" rel="noopener">News &amp; Hiring ↗</a>
+        </div>
         <details>
           <summary>Inspect 3 sequential tool-call traces (${l.latency_ms} ms)</summary>
           ${l.tool_trace.map((t, i) => `
