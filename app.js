@@ -78,36 +78,7 @@ const DOMAINS = [
   { name: "backend", kws: ["api","fastapi","backend","endpoint","rest","webhook","auth","jwt","python","node","express","pytest"], skills: ["pytest & security audit"], conn: { claude_code: "Context7 MCP", antigravity: "Context7 Plugin", codex: "pytest runner", claude: "Upload OpenAPI spec", gemini: "Attach API spec", chatgpt: "Code Interpreter" } }
 ];
 
-const BENTO_STARTERS = [
-  {
-    tier: "Simple · Fast Tier",
-    tagClass: "green",
-    mode: "optimize",
-    title: "Quick UI / Copy Fix",
-    prompt: "please can you fix a super small typo in the navbar button label and explain the diff"
-  },
-  {
-    tier: "Medium · Balanced",
-    tagClass: "green",
-    mode: "optimize",
-    title: "Scoped API + Unit Tests",
-    prompt: "add a REST endpoint in app/users.py with pytest unit tests"
-  },
-  {
-    tier: "Complex · Frontier",
-    tagClass: "green",
-    mode: "optimize",
-    title: "Full-Stack Architecture",
-    prompt: "please build an awesome multi-tenant SaaS dashboard with Supabase auth, billing, and GitHub CI"
-  },
-  {
-    tier: "🛟 Loop Rescue",
-    tagClass: "amber",
-    mode: "rescue",
-    title: "Stop an Agent Retry Loop",
-    prompt: "the agent tried fixing the auth middleware 3 times, broke 4 unrelated files, and tests still fail with 401"
-  }
-];
+const BENTO_STARTERS = [];
 
 const FILLER_REGEX = /\b(please|can you|could you|i want you to|i would like you to|kind of|sort of|really|very|super|amazing|awesome|best possible|maybe|just|basically)\b/gi;
 
@@ -668,26 +639,14 @@ async function maybeByokRewrite(raw, platformLabel, domainNames, contextNote, mo
   return null;
 }
 
-// Bento Welcome Screen
+// Clean Welcome Screen (No pre-filled test data)
 function renderWelcome() {
   document.getElementById("threadInner").innerHTML = `
     <div class="welcome">
-      <div class="welcome-head">
+      <div class="welcome-head" style="margin-bottom:0;">
         <div class="welcome-pill">✦ Interactive Prompt Studio · 6 AI Platforms</div>
         <h1>Ship tighter prompts. Burn way fewer credits.</h1>
-        <p>Inspect token X-Ray diffs, simulate costs across all 3 model tiers live, rescue stuck agent loops, or export reusable slash commands.</p>
-      </div>
-      <div class="bento-grid">
-        ${BENTO_STARTERS.map((b, i) => `
-          <button type="button" class="bento-card ${b.mode === 'rescue' ? 'rescue-card' : ''}" onclick="useBentoStarter(${i})">
-            <div class="bento-top">
-              <span class="bento-tag ${b.tagClass}">${esc(b.tier)}</span>
-              <span class="bento-arrow">→</span>
-            </div>
-            <div class="bento-title">${esc(b.title)}</div>
-            <div class="bento-prompt">"${esc(b.prompt)}"</div>
-          </button>
-        `).join("")}
+        <p>Type your own prompt below (or switch to <strong>🛟 Rescue Loop</strong>) to inspect a Token X-Ray diff, simulate 3-tier model costs, or export reusable slash commands.</p>
       </div>
     </div>`;
 }
