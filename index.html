@@ -3,21 +3,26 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Prompt Coach — AI Optimizer &amp; Model Picker</title>
+  <title>Prompt Coach — AI Optimizer, Diff X-Ray &amp; Loop Rescue</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="styles.css?v=13" />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Space+Grotesk:wght@600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="styles.css?v=14" />
 </head>
 <body>
   <div class="app-shell">
     <aside class="sidebar" id="sidebar">
       <div class="brand">
-        <span class="brand-dot">AW</span>
-        <span>Prompt Coach</span>
+        <div class="brand-left">
+          <span class="brand-dot">AW</span>
+          <span>Prompt Coach</span>
+        </div>
+        <span class="kbd-hint" title="Press Ctrl/Cmd + K for new chat">⌘K</span>
       </div>
-      <button class="new-chat-btn" onclick="newChat()">+ New chat</button>
-      <button class="new-chat-btn" style="background:transparent;" onclick="openModal('repoModal')">⊞ Repo context</button>
+
+      <button class="side-btn" onclick="newChat()"><span>+ New chat</span><span style="color:var(--dim);font-size:0.75rem;">↵</span></button>
+      <button class="side-btn ghost" onclick="openModal('repoModal')"><span>⊞ Repo context</span><span style="font-size:0.7rem;">CLAUDE.md</span></button>
+      <button class="side-btn ghost" onclick="openModal('companionModal')"><span>⚡ Quick-Launch</span><span style="font-size:0.7rem;">VS Code</span></button>
 
       <div class="savings-card">
         <div class="savings-label">Est. saved (local)</div>
@@ -30,17 +35,18 @@
 
       <div class="sidebar-footer">
         <div class="sidebar-label" style="padding-top:4px;">Portfolio Repos</div>
-        <a class="nav-item" href="https://github.com/ahmedhaythamwahdan-create/ai-lead-pipeline" target="_blank" rel="noopener">AI Lead Pipeline ↗</a>
-        <a class="nav-item" href="https://github.com/ahmedhaythamwahdan-create/llm-eval-harness" target="_blank" rel="noopener">LLM Eval Harness ↗</a>
-        <a class="nav-item" href="https://github.com/ahmedhaythamwahdan-create/bilingual-rag-assistant" target="_blank" rel="noopener">Bilingual RAG ↗</a>
+        <a class="nav-item" href="https://github.com/ahmedhaythamwahdan-create/ai-lead-pipeline" target="_blank" rel="noopener"><span>AI Lead Pipeline</span><span>↗</span></a>
+        <a class="nav-item" href="https://github.com/ahmedhaythamwahdan-create/llm-eval-harness" target="_blank" rel="noopener"><span>LLM Eval Harness</span><span>↗</span></a>
+        <a class="nav-item" href="https://github.com/ahmedhaythamwahdan-create/bilingual-rag-assistant" target="_blank" rel="noopener"><span>Bilingual RAG</span><span>↗</span></a>
       </div>
     </aside>
 
-    <main class="main">
+    <main class="main" id="mainPane">
       <header class="topbar">
         <div style="display:flex;align-items:center;gap:10px;">
           <button class="mobile-menu-btn" onclick="toggleSidebar()">☰</button>
           <span class="topbar-title">Prompt Coach</span>
+          <span class="topbar-badge" id="modeHeaderBadge">Optimize Mode</span>
         </div>
         <div class="topbar-actions">
           <button class="topbar-btn" id="memoryBtn" onclick="openModal('memoryModal')">Memory: 0</button>
@@ -53,49 +59,57 @@
       </section>
 
       <div class="composer-wrap">
-        <div class="composer">
+        <div class="composer" id="composerBox">
           <textarea id="promptInput" rows="1" placeholder="Type your prompt… e.g. build a SaaS dashboard with Supabase auth"></textarea>
           <div class="composer-footer">
-            <div class="dropdown" id="platformDropdown">
-              <button type="button" class="dropdown-trigger" id="dropdownTrigger" onclick="toggleDropdown(event)" aria-haspopup="listbox" aria-expanded="false">
-                <span class="dropdown-dot"></span>
-                <span id="dropdownLabel">Claude Code</span>
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg>
-              </button>
-              <div class="dropdown-menu" role="listbox" aria-label="Target AI platform">
-                <div class="dropdown-group">Coding Agents</div>
-                <button type="button" class="dropdown-option active" data-value="claude_code" onclick="choosePlatform('claude_code')">
-                  <div>Claude Code<small>Haiku 5.5 · Sonnet 5.6 · Opus 5.6</small></div>
-                  <span class="dropdown-check">✓</span>
+            <div class="composer-controls">
+              <div class="dropdown" id="platformDropdown">
+                <button type="button" class="dropdown-trigger" id="dropdownTrigger" onclick="toggleDropdown(event)" aria-haspopup="listbox" aria-expanded="false">
+                  <span class="dropdown-dot"></span>
+                  <span id="dropdownLabel">Claude Code</span>
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg>
                 </button>
-                <button type="button" class="dropdown-option" data-value="antigravity" onclick="choosePlatform('antigravity')">
-                  <div>Google Antigravity<small>3.5 Flash-Lite · 4 Hydrogen · 4 Carbon</small></div>
-                  <span class="dropdown-check">✓</span>
-                </button>
-                <button type="button" class="dropdown-option" data-value="codex" onclick="choosePlatform('codex')">
-                  <div>OpenAI Codex<small>GPT-6 Luna · 6.2 Sol · 6.3 Astra</small></div>
-                  <span class="dropdown-check">✓</span>
-                </button>
-                <div class="dropdown-sep"></div>
-                <div class="dropdown-group">Chat Platforms</div>
-                <button type="button" class="dropdown-option" data-value="claude" onclick="choosePlatform('claude')">
-                  <div>Claude<small>Haiku 5.5 · Sonnet 5.6 · Opus 5.6</small></div>
-                  <span class="dropdown-check">✓</span>
-                </button>
-                <button type="button" class="dropdown-option" data-value="gemini" onclick="choosePlatform('gemini')">
-                  <div>Gemini<small>3.5 Flash-Lite · 4 Hydrogen · 4 Carbon</small></div>
-                  <span class="dropdown-check">✓</span>
-                </button>
-                <button type="button" class="dropdown-option" data-value="chatgpt" onclick="choosePlatform('chatgpt')">
-                  <div>ChatGPT<small>GPT-6 Luna · 6.2 Sol · 6.3 Astra</small></div>
-                  <span class="dropdown-check">✓</span>
-                </button>
+                <div class="dropdown-menu" role="listbox" aria-label="Target AI platform">
+                  <div class="dropdown-group">Coding Agents</div>
+                  <button type="button" class="dropdown-option active" data-value="claude_code" onclick="choosePlatform('claude_code')">
+                    <div>Claude Code<small>Haiku 5.5 · Sonnet 5.6 · Opus 5.6</small></div>
+                    <span class="dropdown-check">✓</span>
+                  </button>
+                  <button type="button" class="dropdown-option" data-value="antigravity" onclick="choosePlatform('antigravity')">
+                    <div>Google Antigravity<small>3.5 Flash-Lite · 4 Hydrogen · 4 Carbon</small></div>
+                    <span class="dropdown-check">✓</span>
+                  </button>
+                  <button type="button" class="dropdown-option" data-value="codex" onclick="choosePlatform('codex')">
+                    <div>OpenAI Codex<small>GPT-6 Luna · 6.2 Sol · 6.3 Astra</small></div>
+                    <span class="dropdown-check">✓</span>
+                  </button>
+                  <div class="dropdown-sep"></div>
+                  <div class="dropdown-group">Chat Platforms</div>
+                  <button type="button" class="dropdown-option" data-value="claude" onclick="choosePlatform('claude')">
+                    <div>Claude<small>Haiku 5.5 · Sonnet 5.6 · Opus 5.6</small></div>
+                    <span class="dropdown-check">✓</span>
+                  </button>
+                  <button type="button" class="dropdown-option" data-value="gemini" onclick="choosePlatform('gemini')">
+                    <div>Gemini<small>3.5 Flash-Lite · 4 Hydrogen · 4 Carbon</small></div>
+                    <span class="dropdown-check">✓</span>
+                  </button>
+                  <button type="button" class="dropdown-option" data-value="chatgpt" onclick="choosePlatform('chatgpt')">
+                    <div>ChatGPT<small>GPT-6 Luna · 6.2 Sol · 6.3 Astra</small></div>
+                    <span class="dropdown-check">✓</span>
+                  </button>
+                </div>
+              </div>
+
+              <div class="mode-switch" role="group" aria-label="Prompt mode">
+                <button type="button" class="mode-btn active" data-mode="optimize" onclick="setMode('optimize')">✦ Optimize</button>
+                <button type="button" class="mode-btn" data-mode="rescue" onclick="setMode('rescue')">🛟 Rescue Loop</button>
               </div>
             </div>
-            <button class="send-btn" id="sendBtn" onclick="handleSend()" title="Optimize prompt" aria-label="Optimize prompt">↑</button>
+
+            <button class="send-btn" id="sendBtn" onclick="handleSend()" title="Run Prompt Coach" aria-label="Run Prompt Coach">↑</button>
           </div>
         </div>
-        <div class="composer-hint">Remembers your stack &amp; conversation context locally · Enter to optimize · Shift+Enter newline</div>
+        <div class="composer-hint">X-Ray Diff · Live 3-Tier Simulator · Loop Rescue · Slash/Skill Export · Shareable URLs</div>
       </div>
     </main>
   </div>
@@ -107,11 +121,50 @@
         <h2>Repo Context &amp; Config Generator</h2>
         <button class="modal-close" onclick="closeModal('repoModal')">×</button>
       </div>
-      <p style="font-size:0.8rem;color:var(--muted);">Paste your <code>package.json</code>, <code>requirements.txt</code>, or folder tree. Prompt Coach will remember your stack for future prompts and generate a clean <code>CLAUDE.md</code> / <code>AGENTS.md</code>.</p>
+      <p style="font-size:0.8rem;color:var(--muted);">Paste your <code>package.json</code>, <code>requirements.txt</code>, or folder tree. Prompt Coach remembers your stack and generates a clean <code>CLAUDE.md</code> / <code>AGENTS.md</code>.</p>
       <textarea id="repoInput" placeholder="e.g. fastapi&#10;pydantic&#10;supabase&#10;pytest&#10;app/main.py&#10;app/auth.py"></textarea>
       <div class="modal-actions">
         <button class="btn-ghost-sm" onclick="copyGeneratedConfig()">Copy CLAUDE.md / AGENTS.md</button>
         <button class="btn-primary" onclick="saveRepoContext()">Save to Memory</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Companion / Quick-Launch Modal (VS Code + Bookmarklet + CLI) -->
+  <div class="modal-backdrop" id="companionModal" onclick="backdropClose(event,'companionModal')">
+    <div class="modal">
+      <div class="modal-head">
+        <h2>⚡ Editor &amp; Browser Quick-Launch</h2>
+        <button class="modal-close" onclick="closeModal('companionModal')">×</button>
+      </div>
+      <p style="font-size:0.8rem;color:var(--muted);">Optimize prompts from anywhere without manually switching tabs and copy-pasting:</p>
+
+      <div>
+        <span class="modal-label">1. Browser Bookmarklet (drag to bookmarks bar — highlight text on any site &amp; click)</span>
+        <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+          <a id="bookmarkletLink" class="bookmarklet-pill" href="#">⚡ Optimize Selection</a>
+          <button class="btn-ghost-sm" onclick="copyBookmarklet()">Copy JS URL</button>
+        </div>
+      </div>
+
+      <div>
+        <span class="modal-label">2. VS Code Task (<code>.vscode/tasks.json</code> — runs on selected text)</span>
+        <div style="display:flex;gap:8px;">
+          <input id="vscodeSnippetInput" type="text" readonly value="" />
+          <button class="btn-ghost-sm" onclick="copyVsCodeTask()">Copy Task</button>
+        </div>
+      </div>
+
+      <div>
+        <span class="modal-label">3. Terminal Shell Alias (<code>~/.zshrc</code> — run <code>pcoach "your prompt"</code>)</span>
+        <div style="display:flex;gap:8px;">
+          <input id="cliAliasInput" type="text" readonly value="" />
+          <button class="btn-ghost-sm" onclick="copyCliAlias()">Copy Alias</button>
+        </div>
+      </div>
+
+      <div class="modal-actions">
+        <button class="btn-primary" onclick="closeModal('companionModal')">Done</button>
       </div>
     </div>
   </div>
@@ -167,6 +220,6 @@
   </div>
 
   <div id="toast" class="toast"></div>
-  <script src="app.js?v=13"></script>
+  <script src="app.js?v=14"></script>
 </body>
 </html>
