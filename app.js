@@ -1,12 +1,5 @@
-/* Prompt Coach v14 — Interactive Studio Edition
- * Features:
- * 1. Interactive 4-Pane Reply Workbench (Prompt · X-Ray Diff · Live 3-Tier Simulator · Slash/Skill Export)
- * 2. Shareable Live Prompt URLs (?p=base64url)
- * 3. Retry-Loop Rescue Mode (Autopsy diagnosis + /clear clean-slate handoff generator)
- * 4. Interactive 3-Tier Model Simulator (click any tier to live-recalculate USD & token math)
- * 5. Reusable Slash Command / Antigravity SKILL.md / AGENTS.md Exporter + .md file download
- * 6. Quick-Launch Companion Hub (Browser Bookmarklet + VS Code tasks.json + zsh/bash alias)
- * + Persistent Memory, Intelligent Follow-Up Context, Local Savings Counter, Repo Context, Optional BYOK
+/* Prompt Coach: rule-based prompt rewriter with per-model price estimates.
+ * Runs entirely in the browser. Optional AI rewrite with the visitor's own key.
  */
 
 const STORAGE_KEY = "prompt_coach_state_v14";
@@ -17,54 +10,54 @@ const PLATFORMS = {
     label: "Claude Code",
     defaultModelKey: "complex",
     models: {
-      simple:  { name: "Claude Haiku 5.5",  tag: "fast & lowest cost", badge: "⚡ Instant", inPrice: 1.0,  outPrice: 5.0 },
-      medium:  { name: "Claude Sonnet 5.6", tag: "best coding balance", badge: "⚖ Balanced", inPrice: 3.0,  outPrice: 15.0 },
-      complex: { name: "Claude Opus 5.6",   tag: "deep agentic coding", badge: "🧠 Frontier", inPrice: 15.0, outPrice: 75.0 }
+      simple:  { name: "Claude Haiku 5.5",  tag: "fast & lowest cost", badge: "⚡ Instant", inPrice: 0.1,  outPrice: 0.5 },
+      medium:  { name: "Claude Sonnet 5.6", tag: "best coding balance", badge: "⚖ Balanced", inPrice: 2,  outPrice: 10 },
+      complex: { name: "Claude Opus 5.6",   tag: "deep agentic coding", badge: "🧠 Frontier", inPrice: 4, outPrice: 20 }
     }
   },
   antigravity: {
     label: "Google Antigravity",
     defaultModelKey: "complex",
     models: {
-      simple:  { name: "Gemini 3.5 Flash-Lite", tag: "ultra-fast & cheapest", badge: "⚡ Instant", inPrice: 0.15, outPrice: 0.6 },
-      medium:  { name: "Gemini 4 Hydrogen",     tag: "balanced workhorse",    badge: "⚖ Balanced", inPrice: 1.25, outPrice: 5.0 },
-      complex: { name: "Gemini 4 Carbon",       tag: "frontier coding",       badge: "🧠 Frontier", inPrice: 3.5,  outPrice: 14.0 }
+      simple:  { name: "Gemini 3.5 Flash-Lite", tag: "ultra-fast & cheapest", badge: "⚡ Instant", inPrice: 0.3, outPrice: 2.5 },
+      medium:  { name: "Gemini 4 Hydrogen",     tag: "balanced workhorse",    badge: "⚖ Balanced", inPrice: 1.5, outPrice: 7.5 },
+      complex: { name: "Gemini 4 Carbon",       tag: "frontier coding",       badge: "🧠 Frontier", inPrice: 4,  outPrice: 20 }
     }
   },
   codex: {
     label: "OpenAI Codex",
     defaultModelKey: "complex",
     models: {
-      simple:  { name: "GPT-6 Luna",    tag: "fast & low cost",         badge: "⚡ Instant", inPrice: 0.4,  outPrice: 1.6 },
-      medium:  { name: "GPT-6.2 Sol",   tag: "best coding balance",     badge: "⚖ Balanced", inPrice: 2.0,  outPrice: 10.0 },
-      complex: { name: "GPT-6.3 Astra", tag: "frontier agentic coding", badge: "🧠 Frontier", inPrice: 10.0, outPrice: 40.0 }
+      simple:  { name: "GPT-6 Luna",    tag: "fast & low cost",         badge: "⚡ Instant", inPrice: 0.1,  outPrice: 0.5 },
+      medium:  { name: "GPT-6.2 Sol",   tag: "best coding balance",     badge: "⚖ Balanced", inPrice: 2,  outPrice: 10 },
+      complex: { name: "GPT-6.3 Astra", tag: "frontier agentic coding", badge: "🧠 Frontier", inPrice: 8, outPrice: 40 }
     }
   },
   claude: {
     label: "Claude",
     defaultModelKey: "medium",
     models: {
-      simple:  { name: "Claude Haiku 5.5",  tag: "quick & cheap",  badge: "⚡ Instant", inPrice: 1.0,  outPrice: 5.0 },
-      medium:  { name: "Claude Sonnet 5.6", tag: "best default",   badge: "⚖ Balanced", inPrice: 3.0,  outPrice: 15.0 },
-      complex: { name: "Claude Opus 5.6",   tag: "deep reasoning", badge: "🧠 Frontier", inPrice: 15.0, outPrice: 75.0 }
+      simple:  { name: "Claude Haiku 5.5",  tag: "quick & cheap",  badge: "⚡ Instant", inPrice: 0.1,  outPrice: 0.5 },
+      medium:  { name: "Claude Sonnet 5.6", tag: "best default",   badge: "⚖ Balanced", inPrice: 2,  outPrice: 10 },
+      complex: { name: "Claude Opus 5.6",   tag: "deep reasoning", badge: "🧠 Frontier", inPrice: 4, outPrice: 20 }
     }
   },
   gemini: {
     label: "Gemini",
     defaultModelKey: "medium",
     models: {
-      simple:  { name: "Gemini 3.5 Flash-Lite", tag: "ultra-fast",       badge: "⚡ Instant", inPrice: 0.15, outPrice: 0.6 },
-      medium:  { name: "Gemini 4 Hydrogen",     tag: "balanced default", badge: "⚖ Balanced", inPrice: 1.25, outPrice: 5.0 },
-      complex: { name: "Gemini 4 Carbon",       tag: "deep reasoning",   badge: "🧠 Frontier", inPrice: 3.5,  outPrice: 14.0 }
+      simple:  { name: "Gemini 3.5 Flash-Lite", tag: "ultra-fast",       badge: "⚡ Instant", inPrice: 0.3, outPrice: 2.5 },
+      medium:  { name: "Gemini 4 Hydrogen",     tag: "balanced default", badge: "⚖ Balanced", inPrice: 1.5, outPrice: 7.5 },
+      complex: { name: "Gemini 4 Carbon",       tag: "deep reasoning",   badge: "🧠 Frontier", inPrice: 4,  outPrice: 20 }
     }
   },
   chatgpt: {
     label: "ChatGPT",
     defaultModelKey: "medium",
     models: {
-      simple:  { name: "GPT-6 Luna",    tag: "fast & low cost",   badge: "⚡ Instant", inPrice: 0.4,  outPrice: 1.6 },
-      medium:  { name: "GPT-6.2 Sol",   tag: "best everyday",     badge: "⚖ Balanced", inPrice: 2.0,  outPrice: 10.0 },
-      complex: { name: "GPT-6.3 Astra", tag: "complex reasoning", badge: "🧠 Frontier", inPrice: 10.0, outPrice: 40.0 }
+      simple:  { name: "GPT-6 Luna",    tag: "fast & low cost",   badge: "⚡ Instant", inPrice: 0.1,  outPrice: 0.5 },
+      medium:  { name: "GPT-6.2 Sol",   tag: "best everyday",     badge: "⚖ Balanced", inPrice: 2,  outPrice: 10 },
+      complex: { name: "GPT-6.3 Astra", tag: "complex reasoning", badge: "🧠 Frontier", inPrice: 8, outPrice: 40 }
     }
   }
 };
@@ -78,7 +71,9 @@ const DOMAINS = [
   { name: "backend", kws: ["api","fastapi","backend","endpoint","rest","webhook","auth","jwt","python","node","express","pytest"], skills: ["pytest & security audit"], conn: { claude_code: "Context7 MCP", antigravity: "Context7 Plugin", codex: "pytest runner", claude: "Upload OpenAPI spec", gemini: "Attach API spec", chatgpt: "Code Interpreter" } }
 ];
 
-const BENTO_STARTERS = [];
+// List prices checked on this date. Claude and OpenAI from their pricing pages, Gemini from a third-party summary.
+const PRICES_AS_OF = "31 December 2026";
+const ASSUMED_REPLY_TOKENS = 800;
 
 const FILLER_REGEX = /\b(please|can you|could you|i want you to|i would like you to|kind of|sort of|really|very|super|amazing|awesome|best possible|maybe|just|basically)\b/gi;
 
@@ -90,7 +85,6 @@ function defaultState() {
     memoryFiles: [],
     lastTask: "",
     recentPrompts: [],
-    totalSavedUsd: 0,
     promptCount: 0,
     byokProvider: "local",
     byokKey: ""
@@ -257,8 +251,7 @@ document.addEventListener("keydown", e => {
 
 // UI Chrome
 function renderChrome() {
-  document.getElementById("savedTotalUsd").textContent = `$${state.totalSavedUsd.toFixed(2)}`;
-  document.getElementById("savedPromptCount").textContent = `${state.promptCount} prompt${state.promptCount === 1 ? "" : "s"} optimized`;
+  document.getElementById("promptCount").textContent = state.promptCount;
   const memCount = state.memoryDomains.length + (state.memoryFiles.length ? 1 : 0);
   const memBtn = document.getElementById("memoryBtn");
   memBtn.textContent = `Memory: ${memCount}`;
@@ -291,7 +284,7 @@ function clearAllMemory() {
   state = { ...defaultState(), selectedPlatform: state.selectedPlatform };
   saveState();
   closeModal("memoryModal");
-  showToast("Memory & savings cleared");
+  showToast("Memory cleared");
 }
 
 function saveByok() {
@@ -377,29 +370,18 @@ function cleanGoalText(raw) {
 
 function buildXRayDiff(raw, mode) {
   let strippedCount = 0;
-  const highlightedHtml = esc(raw).replace(
-    /\b(please|can you|could you|i want you to|i would like you to|kind of|sort of|really|very|super|amazing|awesome|best possible|maybe|just|basically)\b/gi,
-    m => { strippedCount++; return `<span class="diff-del">${m}</span>`; }
-  );
+  const highlightedHtml = esc(raw).replace(FILLER_REGEX, m => { strippedCount++; return `<span class="diff-del">${m}</span>`; });
 
-  const hasFile = /[\w/-]+\.(py|js|ts|tsx|jsx|html|css|sql|json|md|yml)\b/.test(raw);
-  const hasVerify = /\b(test|pytest|verify|check|lint|build)\b/i.test(raw);
-  const hasConstraint = /\b(only|minimal|without|avoid|don't|do not|no extra)\b/i.test(raw);
-
-  const rawSnr = Math.min(82, Math.max(22, 34 + (hasFile ? 18 : 0) + (hasVerify ? 16 : 0) + (hasConstraint ? 14 : 0) - strippedCount * 5));
-  const optSnr = mode === "rescue" ? 96 : 94;
-
+  const checks = [
+    ["Names a file", /[\w/-]+\.(py|js|ts|tsx|jsx|html|css|sql|json|md|yml)\b/.test(raw)],
+    ["Says how to check the result", /\b(test|pytest|verify|check|lint)\b/i.test(raw)],
+    ["Sets a limit", /\b(only|minimal|without|avoid|don't|do not|no extra)\b/i.test(raw)]
+  ];
   const addedGuards = mode === "rescue"
-    ? ["+ /clear context reset", "+ frozen file boundary", "+ root-cause before edit", "+ 1-command repro gate", "+ 2-attempt hard stop"]
-    : [
-        "+ domain scope lock",
-        hasFile ? "+ target file pinned" : "+ anti-repo-scan guard",
-        "+ minimal-diff rule",
-        "+ single-run test gate",
-        "+ concise output contract"
-      ];
+    ? ["+ context reset", "+ frozen file list", "+ root cause before edit", "+ one repro check", "+ stop after one failure"]
+    : ["+ scope limit", "+ minimal-change rule", "+ one test run", "+ short reply format"];
 
-  return { highlightedHtml, strippedCount, rawSnr, optSnr, addedGuards };
+  return { highlightedHtml, strippedCount, checks, addedGuards };
 }
 
 function diagnoseLoopTraps(raw) {
@@ -521,57 +503,15 @@ function scoreComplexity(raw, domainCount, mode) {
   return { score, tier };
 }
 
-function computeRealCostComparison(raw, optimized, platform, tier, mode) {
-  const isAgent = ["claude_code", "antigravity", "codex"].includes(platform.key);
-  const rawPromptTok = estTokens(raw);
-  const optPromptTok = estTokens(optimized);
-
-  const hasFile = /[\w/-]+\.(py|js|ts|tsx|jsx|html|css|sql|json|md|yml)\b/.test(raw) || state.memoryFiles.length > 0;
-  const hasConstraints = /\b(only|minimal|without|avoid|don't|do not|no extra)\b/i.test(raw);
-  const hasVerify = /\b(test|pytest|verify|check|lint|build)\b/i.test(raw);
-
-  const baselineTurns = mode === "rescue"
-    ? 3.6
-    : 1 + (hasFile ? 0 : 0.8) + (hasConstraints ? 0 : 0.6) + (hasVerify ? 0 : 0.6);
-  const optTurns = isAgent ? 1.15 : 1.0;
-
-  const baseContextPerTurn = isAgent ? (mode === "rescue" ? 6400 : (hasFile ? 2400 : 5200)) : 900;
-  const optContextPerTurn  = isAgent ? (hasFile ? 1800 : 2600) : 550;
-
-  const baseOutPerTurn = isAgent ? 950 : 750;
-  const optOutPerTurn  = isAgent ? 480 : 420;
-
-  const baseInTok  = Math.round((rawPromptTok + baseContextPerTurn) * baselineTurns);
-  const baseOutTok = Math.round(baseOutPerTurn * baselineTurns);
-  const optInTok   = Math.round((optPromptTok + optContextPerTurn) * optTurns);
-  const optOutTok  = Math.round(optOutPerTurn * optTurns);
-
-  const baseModel = platform.models[platform.defaultModelKey];
-  const optModel  = platform.models[tier];
-
-  const baseCost = (baseInTok / 1e6) * baseModel.inPrice + (baseOutTok / 1e6) * baseModel.outPrice;
-  const optCost  = (optInTok  / 1e6) * optModel.inPrice  + (optOutTok  / 1e6) * optModel.outPrice;
-
-  const savedUsd = Math.max(0, baseCost - optCost);
-  const savedPct = baseCost > 0 ? Math.max(0, Math.round((savedUsd / baseCost) * 100)) : 0;
-
-  // Also compute all 3 tiers for the Interactive 3-Tier Simulator
-  const allTiers = ["simple", "medium", "complex"].map(tKey => {
-    const m = platform.models[tKey];
-    const c = (optInTok / 1e6) * m.inPrice + (optOutTok / 1e6) * m.outPrice;
-    const pct = baseCost > 0 ? Math.max(0, Math.round(((baseCost - c) / baseCost) * 100)) : 0;
-    return { tierKey: tKey, ...m, cost: c, savedPct: pct, savedUsd: Math.max(0, baseCost - c) };
+// Price of one request: this prompt plus an assumed reply. Real agent sessions read files and cost more.
+function estimateCosts(optimized, platform) {
+  const inTok = estTokens(optimized);
+  const outTok = ASSUMED_REPLY_TOKENS;
+  const allTiers = ["simple", "medium", "complex"].map(tierKey => {
+    const m = platform.models[tierKey];
+    return { tierKey, ...m, cost: (inTok * m.inPrice + outTok * m.outPrice) / 1e6 };
   });
-
-  return {
-    baseModelName: baseModel.name,
-    optModelName: optModel.name,
-    baseInTok, baseOutTok, optInTok, optOutTok,
-    baseCost, optCost, savedUsd, savedPct,
-    baselineTurns: +baselineTurns.toFixed(1),
-    optTurns,
-    allTiers
-  };
+  return { inTok, outTok, allTiers };
 }
 
 function fmtUsd(v) {
@@ -605,10 +545,10 @@ async function maybeByokRewrite(raw, platformLabel, domainNames, contextNote, mo
     : `Rewrite the user prompt into a concise, credit-saving prompt for ${platformLabel} (domains: ${domainNames.join(", ")}${contextNote ? "; context: " + contextNote : ""}). Return ONLY the rewritten prompt text, no intro.`;
   try {
     if (state.byokProvider === "gemini") {
-      const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(state.byokKey)}`;
+      const url = "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent";
       const r = await fetch(url, {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: { "Content-Type": "application/json", "x-goog-api-key": state.byokKey },
         body: JSON.stringify({
           systemInstruction: { parts: [{ text: sys }] },
           contents: [{ parts: [{ text: raw }] }],
@@ -624,8 +564,7 @@ async function maybeByokRewrite(raw, platformLabel, domainNames, contextNote, mo
         method: "POST",
         headers: { "Content-Type": "application/json", Authorization: `Bearer ${state.byokKey}` },
         body: JSON.stringify({
-          model: "gpt-4o-mini",
-          temperature: 0.2,
+          model: "gpt-6-luna",
           messages: [{ role: "system", content: sys }, { role: "user", content: raw }]
         })
       });
@@ -645,18 +584,10 @@ function renderWelcome() {
     <div class="welcome">
       <div class="welcome-head" style="margin-bottom:0;">
         <div class="welcome-pill">✦ Interactive Prompt Studio · 6 AI Platforms</div>
-        <h1>Ship tighter prompts. Burn way fewer credits.</h1>
-        <p>Type your own prompt below (or switch to <strong>🛟 Rescue Loop</strong>) to inspect a Token X-Ray diff, simulate 3-tier model costs, or export reusable slash commands.</p>
+        <h1>Turn a rough request into a clear prompt.</h1>
+        <p>Free, no sign-up. Type what you want below, or switch to <strong>🛟 Rescue Loop</strong> when a coding agent keeps failing. You get a tighter prompt, a model suggestion with its price, and a reusable command file.</p>
       </div>
     </div>`;
-}
-
-function useBentoStarter(idx) {
-  const item = BENTO_STARTERS[idx];
-  if (!item) return;
-  setMode(item.mode);
-  document.getElementById("promptInput").value = item.prompt;
-  handleSend();
 }
 
 function newChat() {
@@ -682,17 +613,8 @@ function selectSimulatedTier(idx, tierKey) {
   if (!item) return;
   const chosen = item.cost.allTiers.find(t => t.tierKey === tierKey);
   if (!chosen) return;
-
-  const modelPill = document.getElementById(`model-pill-${idx}`);
-  const costPill = document.getElementById(`cost-pill-${idx}`);
-  const mathLine = document.getElementById(`math-line-${idx}`);
-  if (modelPill) modelPill.textContent = `${chosen.name} · ${chosen.tag}`;
-  if (costPill) costPill.textContent = `Est. ${fmtUsd(chosen.cost)} vs ${fmtUsd(item.cost.baseCost)} (${chosen.savedPct}% less)`;
-  if (mathLine) {
-    const per100 = chosen.savedUsd * 100;
-    mathLine.innerHTML = `<strong>Est. math:</strong> ${item.cost.optInTok.toLocaleString()} in / ${item.cost.optOutTok.toLocaleString()} out tok (~${item.cost.optTurns} turn on ${esc(chosen.name)}) vs. ${item.cost.baseInTok.toLocaleString()} in / ${item.cost.baseOutTok.toLocaleString()} out tok (~${item.cost.baselineTurns} turns on ${esc(item.cost.baseModelName)}) · saves ~<strong>$${per100.toFixed(2)}</strong> per 100 runs.`;
-  }
-
+  document.getElementById(`model-pill-${idx}`).textContent = `${chosen.name} · ${chosen.tag}`;
+  document.getElementById(`cost-pill-${idx}`).textContent = `About ${fmtUsd(chosen.cost)} per run`;
   const card = document.getElementById(`reply-card-${idx}`);
   card?.querySelectorAll(".tier-row").forEach(r => r.classList.toggle("selected", r.dataset.tier === tierKey));
   showToast(`Switched estimate to ${chosen.name}`);
@@ -743,7 +665,7 @@ function rerunRecent(idx) {
   document.getElementById("promptInput").focus();
 }
 
-async function handleSend() {
+async function handleSend(fromSharedLink = false) {
   if (isThinking) return;
   const input = document.getElementById("promptInput");
   const raw = input.value.trim();
@@ -770,7 +692,7 @@ async function handleSend() {
 
   const thinkingEl = document.createElement("div");
   thinkingEl.className = "thinking-row";
-  thinkingEl.innerHTML = `<div class="thinking-dots"><span></span><span></span><span></span></div><span class="thinking-label">${mode === "rescue" ? "Running retry-loop autopsy & building clean-slate reset…" : "Running token X-Ray & simulating 3-tier model costs…"}</span>`;
+  thinkingEl.innerHTML = `<div class="thinking-dots"><span></span><span></span><span></span></div><span class="thinking-label">${mode === "rescue" ? "Building a clean restart…" : "Rewriting…"}</span>`;
   inner.appendChild(thinkingEl);
 
   const thread = document.getElementById("thread");
@@ -793,29 +715,31 @@ async function handleSend() {
   const chosenModel = platform.models[tier];
 
   const minWait = new Promise(r => setTimeout(r, 560));
-  const aiRewritePromise = maybeByokRewrite(raw, platform.label, mergedDomainNames, contextNote, mode);
+  // A shared link must not spend the visitor's own API key.
+  const aiRewritePromise = fromSharedLink ? null : maybeByokRewrite(raw, platform.label, mergedDomainNames, contextNote, mode);
   const [, aiText] = await Promise.all([minWait, aiRewritePromise]);
 
   thinkingEl.remove();
+  if (!aiText && !fromSharedLink && state.byokProvider !== "local" && state.byokKey.trim()) {
+    showToast("AI rewrite failed, used the free rules");
+  }
 
   const optimized = aiText || (mode === "rescue"
     ? buildRescuePrompt(raw, platformKey, mergedDomainNames)
     : buildOptimized(raw, platformKey, mergedDomainNames, contextNote));
 
-  const cost = computeRealCostComparison(raw, optimized, platform, tier, mode);
+  const cost = estimateCosts(optimized, platform);
   const xray = buildXRayDiff(raw, mode);
   const traps = mode === "rescue" ? diagnoseLoopTraps(raw) : [];
   const cmdExport = buildSlashOrSkillExport(cleanGoalText(raw), optimized, platformKey, mergedDomainNames);
   const skills = [...new Set(activeDomainObjs.flatMap(d => d.skills))].slice(0, 3);
   const conns = [...new Set(activeDomainObjs.map(d => d.conn[platformKey]))].slice(0, 3);
 
-  state.totalSavedUsd += cost.savedUsd;
   state.promptCount += 1;
   addRecent(raw);
   saveState();
 
   const idx = replyStore.push({ raw, optimized, platformKey, mode, cost, cmdExport }) - 1;
-  const per100 = cost.savedUsd * 100;
   const claudeUrl = `https://claude.ai/new?q=${encodeURIComponent(optimized)}`;
   const chatgptUrl = `https://chatgpt.com/?q=${encodeURIComponent(optimized)}`;
   const maxTierCost = Math.max(...cost.allTiers.map(t => t.cost), 0.00001);
@@ -825,7 +749,7 @@ async function handleSend() {
   botEl.innerHTML = `
     <div class="bot-pills">
       <span class="pill ${mode === 'rescue' ? 'amber' : 'accent'}" id="model-pill-${idx}">${esc(chosenModel.name)} · ${esc(chosenModel.tag)}</span>
-      <span class="pill" id="cost-pill-${idx}">Est. ${fmtUsd(cost.optCost)} vs ${fmtUsd(cost.baseCost)} (${cost.savedPct}% less)</span>
+      <span class="pill" id="cost-pill-${idx}">About ${fmtUsd(cost.allTiers.find(t => t.tierKey === tier).cost)} per run</span>
       <span class="pill muted">${mode === "rescue" ? "loop reset" : `${tier} (${complexityScore}/100)`}</span>
       ${followUp ? `<span class="pill muted">context reused</span>` : ""}
       ${aiText ? `<span class="pill accent">BYOK AI</span>` : ""}
@@ -841,8 +765,8 @@ async function handleSend() {
       <div class="prompt-card-head">
         <div class="card-tabs" role="tablist">
           <button type="button" class="card-tab active" onclick="switchCardPane(${idx},'prompt',this)">Prompt</button>
-          <button type="button" class="card-tab" onclick="switchCardPane(${idx},'xray',this)">X-Ray Diff</button>
-          <button type="button" class="card-tab" onclick="switchCardPane(${idx},'tiers',this)">3-Tier Sim</button>
+          <button type="button" class="card-tab" onclick="switchCardPane(${idx},'xray',this)">Changes</button>
+          <button type="button" class="card-tab" onclick="switchCardPane(${idx},'tiers',this)">Model prices</button>
           <button type="button" class="card-tab" onclick="switchCardPane(${idx},'cmd',this)">Slash / Skill</button>
         </div>
         <div class="card-actions">
@@ -862,9 +786,8 @@ async function handleSend() {
       <div class="card-pane" data-pane="xray">
         <div class="xray-wrap">
           <div class="snr-row">
-            <span>Signal-to-Noise Ratio: <strong>${xray.rawSnr}% → ${xray.optSnr}%</strong> (${xray.strippedCount} filler word${xray.strippedCount === 1 ? "" : "s"} stripped)</span>
+            <span>${xray.checks.map(([label, ok]) => `${ok ? "✓" : "✗"} ${label}`).join(" · ")} · ${xray.strippedCount} filler word${xray.strippedCount === 1 ? "" : "s"} removed</span>
           </div>
-          <div class="snr-bar"><div class="snr-fill" style="width:${xray.optSnr}%;"></div></div>
           <div class="diff-box">${xray.highlightedHtml}</div>
           <div class="diff-add-list">
             ${xray.addedGuards.map(g => `<span class="diff-add">${esc(g)}</span>`).join("")}
@@ -875,7 +798,7 @@ async function handleSend() {
       <!-- Pane 3: Live 3-Tier Cost Simulator -->
       <div class="card-pane" data-pane="tiers">
         <div class="tier-matrix">
-          <div class="tier-hint">Click any model tier below to live-switch this prompt's cost &amp; savings estimate:</div>
+          <div class="tier-hint">List prices as of ${PRICES_AS_OF}. Assumes this prompt (~${cost.inTok} tokens) and a ${cost.outTok}-token reply.</div>
           ${cost.allTiers.map(t => {
             const barPct = Math.max(6, Math.round((t.cost / maxTierCost) * 100));
             return `
@@ -889,7 +812,6 @@ async function handleSend() {
                 </div>
                 <div class="tier-cost">
                   ${fmtUsd(t.cost)}
-                  <span class="tier-save">${t.savedPct}% saved</span>
                 </div>
               </button>`;
           }).join("")}
@@ -912,7 +834,6 @@ async function handleSend() {
     </div>
 
     <div class="bot-meta-line">
-      <span id="math-line-${idx}"><strong>Est. math:</strong> ${cost.optInTok.toLocaleString()} in / ${cost.optOutTok.toLocaleString()} out tok (~${cost.optTurns} turn on ${esc(chosenModel.name)}) vs. ${cost.baseInTok.toLocaleString()} in / ${cost.baseOutTok.toLocaleString()} out tok (~${cost.baselineTurns} turns on ${esc(cost.baseModelName)}) · saves ~<strong>$${per100.toFixed(2)}</strong> per 100 runs.</span><br />
       <strong>Skills:</strong> ${esc(skills.join(", "))} &nbsp;·&nbsp;
       <strong>Connectors:</strong> ${esc(conns.join(", "))}
     </div>
@@ -952,7 +873,7 @@ renderWelcome();
   if (payload.m) setMode(payload.m);
   document.getElementById("promptInput").value = String(payload.q).slice(0, 1500);
   setTimeout(() => {
-    handleSend();
+    handleSend(true);
     showToast("Loaded shared prompt");
   }, 120);
 })();

@@ -3,11 +3,16 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Prompt Coach — AI Optimizer, Diff X-Ray &amp; Loop Rescue</title>
+  <title>Prompt Coach — free prompt rewriter for coding agents</title>
+  <meta name="description" content="Free, no sign-up. Turn a rough request into a clear prompt for Claude Code, Codex, Antigravity, Claude, Gemini or ChatGPT, and get unstuck when an agent loops." />
+  <meta property="og:title" content="Prompt Coach — free prompt rewriter for coding agents" />
+  <meta property="og:description" content="Clear prompts, model price estimates and a restart brief for stuck agents. Runs in your browser." />
+  <meta property="og:type" content="website" />
+  <meta property="og:url" content="https://ahmedhaythamwahdan-create.github.io/ai-engineer-lab/" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Space+Grotesk:wght@600;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="styles.css?v=15" />
+  <link rel="stylesheet" href="styles.css?v=16" />
 </head>
 <body>
   <div class="app-shell">
@@ -25,9 +30,9 @@
       <button class="side-btn ghost" onclick="openModal('companionModal')"><span>⚡ Quick-Launch</span><span style="font-size:0.7rem;">VS Code</span></button>
 
       <div class="savings-card">
-        <div class="savings-label">Est. saved (local)</div>
-        <div class="savings-val" id="savedTotalUsd">$0.00</div>
-        <div class="savings-sub" id="savedPromptCount">0 prompts optimized</div>
+        <div class="savings-label">Prompts rewritten</div>
+        <div class="savings-val" id="promptCount">0</div>
+        <div class="savings-sub">Stored only in this browser</div>
       </div>
 
       <div class="sidebar-label">Recent</div>
@@ -109,7 +114,7 @@
             <button class="send-btn" id="sendBtn" onclick="handleSend()" title="Run Prompt Coach" aria-label="Run Prompt Coach">↑</button>
           </div>
         </div>
-        <div class="composer-hint">X-Ray Diff · Live 3-Tier Simulator · Loop Rescue · Slash/Skill Export · Shareable URLs</div>
+        <div class="composer-hint">Free and runs in your browser · <a href="https://github.com/ahmedhaythamwahdan-create/ai-engineer-lab/issues/new" target="_blank" rel="noopener" style="color:inherit;">Send feedback</a></div>
       </div>
     </main>
   </div>
@@ -186,7 +191,7 @@
         <div id="memoryLastTask" style="font-size:0.8rem;color:var(--text);background:var(--bg);padding:8px 10px;border-radius:8px;border:1px solid var(--border);">None yet</div>
       </div>
       <div class="modal-actions">
-        <button class="btn-ghost-sm" onclick="clearAllMemory()">Clear Memory &amp; Savings</button>
+        <button class="btn-ghost-sm" onclick="clearAllMemory()">Clear Memory</button>
         <button class="btn-primary" onclick="closeModal('memoryModal')">Done</button>
       </div>
     </div>
@@ -220,6 +225,6 @@
   </div>
 
   <div id="toast" class="toast"></div>
-  <script src="app.js?v=15"></script>
+  <script src="app.js?v=16"></script>
 </body>
 </html>
