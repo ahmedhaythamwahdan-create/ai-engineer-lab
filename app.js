@@ -340,7 +340,7 @@ function copyGeneratedConfig() {
     `- Domains: ${domains.join(", ") || "general software"}`,
     files.length ? `- Key files: ${files.join(", ")}` : "",
     "",
-    `## Credit-Saving Rules`,
+    `## Working Rules`,
     `- Read only files directly relevant to the task.`,
     `- Make minimal diffs; reuse existing patterns and dependencies.`,
     `- Run the single narrowest test command once after editing.`,
@@ -431,7 +431,7 @@ function buildSlashOrSkillExport(goalText, optimized, platformKey, domainNames) 
         `$ARGUMENTS`,
         `Fallback context: ${goalText}.`,
         ``,
-        `## Credit-Saving Guardrails`,
+        `## Guardrails`,
         `- Inspect only files directly tied to $ARGUMENTS.`,
         `- Apply minimal diffs; do not refactor unrelated code.`,
         `- Run one targeted test/check and report concise bullets.`
@@ -527,15 +527,15 @@ function buildOptimized(raw, platformKey, domainNames, contextNote) {
   const fileLine = state.memoryFiles.length ? `\n- Known files: ${state.memoryFiles.slice(0, 4).join(", ")}` : "";
 
   if (platformKey === "claude_code") {
-    return `## Goal\n${goal}.\n\n## Rules (Save Credits)\n- Scope: ${domains}. Read only directly relevant files.${ctxLine}${fileLine}\n- Reuse existing patterns; minimal diff, no extra refactors.\n- Run the single most relevant test/check once after editing.\n- Reply in concise bullets: files changed, test result, next step.`;
+    return `## Goal\n${goal}.\n\n## Rules\n- Scope: ${domains}. Read only directly relevant files.${ctxLine}${fileLine}\n- Reuse existing patterns; minimal diff, no extra refactors.\n- Run the single most relevant test/check once after editing.\n- Reply in concise bullets: files changed, test result, next step.`;
   }
   if (platformKey === "antigravity") {
-    return `## Objective\n${goal}.\n\n## Rules (Save Credits)\n- Scope: ${domains}. Batch independent file reads/edits in parallel.${ctxLine}${fileLine}\n- Keep changes strictly scoped; no unrelated rewrites.\n- Verify with targeted tests/checks once and summarize in <6 lines.`;
+    return `## Objective\n${goal}.\n\n## Rules\n- Scope: ${domains}. Batch independent file reads/edits in parallel.${ctxLine}${fileLine}\n- Keep changes strictly scoped; no unrelated rewrites.\n- Verify with targeted tests/checks once and summarize in <6 lines.`;
   }
   if (platformKey === "codex") {
     return `Task: ${goal}.\nScope: ${domains}.${ctxLine}${fileLine}\n\nConstraints:\n- Minimal diff only; follow existing style.\n- Do not touch unrelated files or add unnecessary packages.\n- Run targeted tests once and report only the result.`;
   }
-  return `Role: Senior engineer (${domains}).\nTask: ${goal}.${ctxLine}\n\nRules:\n- Be concise; skip intro fluff.\n- Output: (1) brief approach, (2) ready-to-use solution, (3) quick test checklist.`;
+  return `Role: Expert in ${domains}.\nTask: ${goal}.${ctxLine}\n\nRules:\n- Be concise; skip intro fluff.\n- Output: (1) brief approach, (2) ready-to-use solution, (3) quick test checklist.`;
 }
 
 async function maybeByokRewrite(raw, platformLabel, domainNames, contextNote, mode) {
@@ -704,7 +704,7 @@ async function handleSend(fromSharedLink = false) {
   const directFiles = extractFiles(raw);
   const mergedDomainNames = directDomains.length
     ? directDomains.map(d => d.name)
-    : (state.memoryDomains.length ? state.memoryDomains.slice(0, 3) : ["backend"]);
+    : (state.memoryDomains.length ? state.memoryDomains.slice(0, 3) : ["general software"]);
 
   state.memoryDomains = [...new Set([...state.memoryDomains, ...directDomains.map(d => d.name)])].slice(0, 8);
   state.memoryFiles = [...new Set([...state.memoryFiles, ...directFiles])].slice(0, 10);
@@ -834,8 +834,7 @@ async function handleSend(fromSharedLink = false) {
     </div>
 
     <div class="bot-meta-line">
-      <strong>Skills:</strong> ${esc(skills.join(", "))} &nbsp;·&nbsp;
-      <strong>Connectors:</strong> ${esc(conns.join(", "))}
+      ${skills.length ? `<strong>Skills:</strong> ${esc(skills.join(", "))} &nbsp;·&nbsp; <strong>Connectors:</strong> ${esc(conns.join(", "))}` : ""}
     </div>
   `;
   inner.appendChild(botEl);
