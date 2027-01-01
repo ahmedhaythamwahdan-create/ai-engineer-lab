@@ -1,23 +1,26 @@
-# Prompt Coach Studio (`ai-engineer-lab`)
+# Prompt Coach
 
-A free, zero-backend, ChatGPT/Claude-style **AI Prompt Studio & Model Router** hosted on GitHub Pages. Optimize prompts for **Claude Code**, **Google Antigravity**, **OpenAI Codex**, **Claude**, **Gemini**, and **ChatGPT** with real token/USD cost math and zero API keys required.
+A free prompt rewriter that runs in your browser. No sign-up, no server.
 
-> **Live App:** https://ahmedhaythamwahdan-create.github.io/ai-engineer-lab/
+**Use it:** https://ahmedhaythamwahdan-create.github.io/ai-engineer-lab/
 
-## Features
+## What it does
 
-- **Custom Platform Picker & 3-Tier Model Router:** Recommends the right tier for task complexity (`Claude Haiku 5.5` / `Sonnet 5.6` / `Opus 5.6`, `Gemini 3.5 Flash-Lite` / `4 Hydrogen` / `4 Carbon`, `GPT-6 Luna` / `6.2 Sol` / `6.3 Astra`).
-- **4-Pane Interactive Reply Workbench:**
-  1. **Prompt:** Clean, credit-saving rewrite with `Claude ↗`, `ChatGPT ↗`, and `Copy`.
-  2. **X-Ray Diff:** Signal-to-Noise Ratio meter, stripped filler highlights, and injected guardrails.
-  3. **3-Tier Sim:** Click any model tier to live-recalculate estimated USD cost, tokens, and savings per 100 runs.
-  4. **Slash / Skill:** Auto-generates `.claude/commands/<slug>.md`, `.agent/skills/<slug>/SKILL.md`, or `AGENTS.md` with `.md` download.
-- **Retry-Loop Rescue Mode (`🛟 Rescue Loop`):** Runs a loop autopsy (`Context Window Rot`, `Collateral Diff Drift`, `Missing Repro Command`) and generates a `/clear` clean-slate recovery brief.
-- **Persistent Memory & Repo Context (`localStorage`):** Remembers your stack across follow-ups, tracks local USD saved, and generates `CLAUDE.md` / `AGENTS.md` from pasted manifests.
-- **Shareable `?p=` Links & Quick-Launch Hub:** One-click share URLs, browser bookmarklet, VS Code `tasks.json` snippet, and `pcoach` shell alias, plus optional **BYOK** (Gemini / OpenAI) semantic rewrites.
+- Rewrites a rough request into a clearer prompt for Claude Code, Antigravity, Codex, Claude, Gemini or ChatGPT.
+- **Rescue Loop:** when a coding agent keeps failing, writes a brief to restart it cleanly.
+- Suggests a model size and shows what one request costs at list price.
+- Exports the result as a command or skill file, and makes a shareable link.
 
-## Companion Portfolio Repositories
+## What it does not do
 
-- [AI Lead Research & Qualification Pipeline](https://github.com/ahmedhaythamwahdan-create/ai-lead-pipeline)
-- [LLM Evaluation Harness & Prompt Optimizer](https://github.com/ahmedhaythamwahdan-create/llm-eval-harness)
-- [Bilingual (EN/AR) Policy & FAQ RAG Assistant](https://github.com/ahmedhaythamwahdan-create/bilingual-rag-assistant)
+The rewrite comes from fixed rules and templates, not from an AI model, unless you add your own Gemini or OpenAI key. It has not been measured whether the rewrites save credits or improve results.
+
+Prices were checked on 31 December 2026 and will go out of date.
+
+## Privacy
+
+Prompts and any API key stay in your browser's local storage. With a key added, your prompt is sent to that provider. A share link contains the prompt text, so do not share links made from private prompts.
+
+## Develop
+
+Open `index.html`. Run the tests with `node --test`.
